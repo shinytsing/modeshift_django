@@ -15,6 +15,10 @@ Read `.agents/qa-project-context.md` before writing tests.
 4. Execute `python3 qa/scripts/run_suite.py`; Playwright stores trace and screenshot evidence on failure.
 5. Inspect `qa/artifacts/allure-report/index.html`, including the Playwright screenshot and failure traces, before reporting a result.
 
+## Verification before reporting
+
+After every code or data change, run the smallest relevant automated test and exercise the changed page or API locally when available. For static assets, request the actual asset URL and check its status and content type. Report the observed output, including failures or unverified remote steps, before asking the user to do anything.
+
 ## Guardrails
 
 - Keep tests anonymous and independent; do not use production accounts or stored sessions.

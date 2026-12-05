@@ -26,6 +26,8 @@ The suite is intentionally independent of `tests/` and `test_files/` legacy suit
 
 ## Evidence
 
+After each code or data change, verify the changed behavior before reporting back. Run the smallest relevant test, call the changed local endpoint or page when available, and check static asset URLs with their HTTP status and content type. Distinguish local evidence from remote deployment or user-visible verification that was not performed.
+
 Read `qa/artifacts/allure-report/index.html` after every run; it is the primary API/UI
 showcase report. Keep `junit.xml`, `report.html`, `allure-results/`, and Playwright failure
 traces/screenshots as supporting evidence. Never publish credentials, cookies, or production data.

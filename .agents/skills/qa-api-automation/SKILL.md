@@ -15,6 +15,10 @@ Read `.agents/qa-project-context.md` before writing tests.
 4. Run `python3 qa/scripts/run_suite.py`; use `QA_START_SERVER=0` with a non-production deployed test environment.
 5. Review `qa/artifacts/allure-report/index.html` by API Feature/Story, including attached response evidence; turn every confirmed failure into a regression test.
 
+## Verification before reporting
+
+After every code or data change, run the smallest relevant automated test and exercise the changed HTTP endpoint locally when available. For static assets, request the actual asset URL and check its status and content type. Report the observed output, including failures or unverified remote steps, before asking the user to do anything.
+
 ## Guardrails
 
 - Use `requests` only at the HTTP boundary; do not mock QAToolBox endpoints.

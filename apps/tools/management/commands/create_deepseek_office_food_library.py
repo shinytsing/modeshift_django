@@ -557,16 +557,17 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(f"\n📊 DeepSeek上班族食品库创建完成! 共创建: {created_count}个食物"))
 
         # 统计信息
-        breakfast_count = FoodItem.objects.filter(meal_types__contains=["breakfast"]).count()
-        lunch_count = FoodItem.objects.filter(meal_types__contains=["lunch"]).count()
-        dinner_count = FoodItem.objects.filter(meal_types__contains=["dinner"]).count()
-        snack_count = FoodItem.objects.filter(meal_types__contains=["snack"]).count()
+        meal_type_counts = {meal_type: 0 for meal_type in ("breakfast", "lunch", "dinner", "snack")}
+        for food in FoodItem.objects.only("meal_types"):
+            for meal_type in food.meal_types or []:
+                if meal_type in meal_type_counts:
+                    meal_type_counts[meal_type] += 1
 
         self.stdout.write(f"\n📈 食物分类统计:")
-        self.stdout.write(f"   早餐: {breakfast_count}个")
-        self.stdout.write(f"   午餐: {lunch_count}个")
-        self.stdout.write(f"   晚餐: {dinner_count}个")
-        self.stdout.write(f"   夜宵: {snack_count}个")
+        self.stdout.write(f"   早餐: {meal_type_counts['breakfast']}个")
+        self.stdout.write(f"   午餐: {meal_type_counts['lunch']}个")
+        self.stdout.write(f"   晚餐: {meal_type_counts['dinner']}个")
+        self.stdout.write(f"   夜宵: {meal_type_counts['snack']}个")
 
         self.stdout.write(f"\n🎯 上班族特色:")
         self.stdout.write(f"   - 所有食物都适合上班族")

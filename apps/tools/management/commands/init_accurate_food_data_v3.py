@@ -10,11 +10,11 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         self.stdout.write("🚀 开始初始化准确的食物数据...")
 
-        # 清空现有数据
-        FoodItem.objects.all().delete()
-
         # 初始化图片服务
         image_service = AccurateFoodImageService()
+
+        # 图片服务可用后再清空，避免初始化依赖缺失时丢失现有数据。
+        FoodItem.objects.all().delete()
 
         # 定义丰富的食物数据 - 移除微辣、清淡等分类
         base_foods = [
