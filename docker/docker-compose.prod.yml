@@ -63,6 +63,7 @@ services:
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1,web,shenyiqing.xyz,www.shenyiqing.xyz}
     command: >-
       sh -c "python manage.py migrate --noinput --run-syncdb &&
+      python manage.py ensure_food_library &&
       exec daphne -b 0.0.0.0 -p 8000 asgi:application"
     volumes: &app-volumes
       - static_volume:/app/staticfiles
