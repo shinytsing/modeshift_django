@@ -15,7 +15,13 @@ class AccurateFoodImageService:
         self.unsplash_access_key = getattr(settings, "UNSPLASH_ACCESS_KEY", None)
 
         # 导入全面的食物图片映射
-        from .comprehensive_food_images import get_food_image, get_food_images_by_cuisine
+        try:
+            from .comprehensive_food_images import get_food_image, get_food_images_by_cuisine
+        except ModuleNotFoundError:
+            from .food_image_mapping import ACCURATE_FOOD_IMAGES, get_food_image
+
+            def get_food_images_by_cuisine(_cuisine):
+                return ACCURATE_FOOD_IMAGES
 
         # 精确的食物图片映射 - 使用全面的图片映射
         self.accurate_food_images = {}

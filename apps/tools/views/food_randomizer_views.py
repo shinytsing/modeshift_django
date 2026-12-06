@@ -145,10 +145,8 @@ def food_randomizer_pure_random_api(request):
         # 如果是'mixed'，则不过滤cuisine类型，显示所有菜系
 
         # 处理meal_type过滤
-        if meal_type != "all":
-            # FoodItem模型使用meal_types JSON字段，需要特殊处理
-            if meal_type in ["breakfast", "lunch", "dinner", "snack"]:
-                queryset = queryset.filter(meal_types__contains=[meal_type])
+        # SQLite does not support JSONField ``contains`` lookups. Filter the
+        # small food catalog in Python so the endpoint works on every backend.
 
         # 排除最近食用的食物（如果需要的话）
         if exclude_recent and request.user.is_authenticated:
@@ -161,6 +159,8 @@ def food_randomizer_pure_random_api(request):
 
         # 转换为列表
         available_foods = list(queryset)
+        if meal_type in ["breakfast", "lunch", "dinner", "snack"]:
+            available_foods = [food for food in available_foods if meal_type in (food.meal_types or [])]
 
         if not available_foods:
             return JsonResponse({"success": False, "error": "没有找到符合条件的食物"}, status=404)
@@ -269,7 +269,7 @@ def food_randomizer_pure_random_api(request):
                     "carbohydrates": food.carbohydrates,
                     "dietary_fiber": food.fiber,
                     "sugar": food.sugar,
-                    "sodium": 0,  # FoodItem模型没有这个字段
+                    "sodium": food.sodium,
                     "calcium": 0,  # FoodItem模型没有这个字段
                     "iron": 0,  # FoodItem模型没有这个字段
                     "vitamin_c": 0,  # FoodItem模型没有这个字段
@@ -375,12 +375,11 @@ def food_randomizer_statistics_api(request):
             if count > 0:
                 cuisine_stats[cuisine] = count
 
-        # 按餐型统计
+        # 按餐型统计。SQLite 不支持 JSONField contains 查询。
         meal_type_stats = {}
-        for meal_type, display_name in FoodItem.MEAL_TYPE_CHOICES:
-            count = FoodItem.objects.filter(meal_types__contains=[meal_type]).count()
-            if count > 0:
-                meal_type_stats[meal_type] = count
+        for food in FoodItem.objects.only("meal_types"):
+            for meal_type in food.meal_types or []:
+                meal_type_stats[meal_type] = meal_type_stats.get(meal_type, 0) + 1
 
         # 最受欢迎的食物
         popular_food = FoodItem.objects.order_by("-popularity_score").first()
@@ -425,8 +424,8 @@ def food_randomizer_statistics_api(request):
             "user_stats": user_stats,
             "health_metrics": {
                 "healthy_foods_count": FoodItem.objects.count(),  # 所有食物都认为是健康的
-                "vegetarian_foods_count": FoodItem.objects.filter(tags__contains=["素食"]).count(),
-                "high_protein_foods_count": FoodItem.objects.filter(tags__contains=["高蛋白"]).count(),
+                "vegetarian_foods_count": sum("素食" in (food.tags or []) for food in FoodItem.objects.only("tags")),
+                "high_protein_foods_count": sum("高蛋白" in (food.tags or []) for food in FoodItem.objects.only("tags")),
             },
         }
 
