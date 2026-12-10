@@ -1,0 +1,197 @@
+# REQ-002 食物随机选择器 UI 用例（需求→用例追溯源）
+# 来源：test-agent/spec/requirements/REQ-002.md
+# 格式：test-agent/spec/README.md 第二节（UI 用例字段）
+# 说明：可执行实现见 qa/ui/test_food_randomizer_ui.py。
+#       这些场景需要请求体断言与网络 mock，超出 `cli build` 生成器的能力，
+#       故由人工实现为 Playwright pytest；测试函数名带 AC 编号，与本文件 id 一一对应。
+#       本文件不接入 build，避免覆盖 REQ-001 的生成物。
+
+- id: REQ-002-01
+  title: 五组筛选控件完整且默认值正确
+  type: ui
+  priority: P0
+  requirement: REQ-002
+  acceptance: [AC-2, AC-3]
+  preconditions: [用户已登录]
+  tags: [smoke, ui]
+  source: manual
+  generated_from: spec/requirements/REQ-002.md
+  code_files: {ui: qa/ui/test_food_randomizer_ui.py}
+  page: /tools/food_randomizer/
+  steps:
+    - 登录后打开页面
+  assertions:
+    - 能看到「选择餐种」这个分组标题
+    - 能看到「今日心情」这个分组标题
+    - 能看到「菜系偏好」这个分组标题
+    - 能看到「价格区间」这个分组标题
+    - 能看到「饮食禁忌」这个分组标题
+    - 午餐单选项处于选中状态
+    - 混合菜系单选项处于选中状态
+    - 开心单选项处于选中状态
+    - 经济实惠单选项处于选中状态
+    - 结果区初始不可见
+    - 开始选择按钮初始可点击
+
+- id: REQ-002-02
+  title: 开始选择把所选菜系与餐种带入请求
+  type: ui
+  priority: P0
+  requirement: REQ-002
+  acceptance: [AC-4]
+  preconditions: [用户已登录]
+  tags: [ui, contract]
+  source: manual
+  generated_from: spec/requirements/REQ-002.md
+  code_files: {ui: qa/ui/test_food_randomizer_ui.py}
+  page: /tools/food_randomizer/
+  steps:
+    - 选中中餐与晚餐
+    - 点击开始选择
+  assertions:
+    - 发出的请求体里 cuisine_type 是 chinese
+    - 发出的请求体里 meal_type 是 dinner
+    - 发出的请求体里 exclude_recent 为 true
+
+- id: REQ-002-03
+  title: 推荐成功后结果区渲染食物信息与备选卡片
+  type: ui
+  priority: P0
+  requirement: REQ-002
+  acceptance: [AC-5]
+  preconditions: [用户已登录, 接口返回可控的推荐数据]
+  tags: [ui, smoke]
+  source: manual
+  generated_from: spec/requirements/REQ-002.md
+  code_files: {ui: qa/ui/test_food_randomizer_ui.py}
+  page: /tools/food_randomizer/
+  steps:
+    - 点击开始选择
+    - 等待结果区出现
+  assertions:
+    - 结果区可见
+    - 食物名称显示为主菜A
+    - 食物描述显示为测试用描述
+    - 食材标签区域有内容
+    - 备选推荐区域出现两张卡片
+
+- id: REQ-002-04
+  title: 点击备选卡片切换为主结果
+  type: ui
+  priority: P1
+  requirement: REQ-002
+  acceptance: [AC-7]
+  preconditions: [用户已登录, 接口返回带备选的推荐数据]
+  tags: [ui]
+  source: manual
+  generated_from: spec/requirements/REQ-002.md
+  code_files: {ui: qa/ui/test_food_randomizer_ui.py}
+  page: /tools/food_randomizer/
+  steps:
+    - 点击开始选择
+    - 等待备选卡片出现
+    - 点击第一张备选卡片
+  assertions:
+    - 食物名称变为点击的备选名
+
+- id: REQ-002-05
+  title: 纯随机忽略筛选条件
+  type: ui
+  priority: P1
+  requirement: REQ-002
+  acceptance: [AC-6]
+  preconditions: [用户已登录]
+  tags: [ui, contract]
+  source: manual
+  generated_from: spec/requirements/REQ-002.md
+  code_files: {ui: qa/ui/test_food_randomizer_ui.py}
+  page: /tools/food_randomizer/
+  steps:
+    - 选中中餐与晚餐
+    - 点击纯随机按钮
+  assertions:
+    - 发出的请求体里 cuisine_type 是 all
+    - 发出的请求体里 meal_type 是 all
+    - 发出的请求体里 exclude_recent 为 true
+
+- id: REQ-002-06
+  title: 接口失败时提示错误并重置界面
+  type: ui
+  priority: P1
+  requirement: REQ-002
+  acceptance: [AC-8]
+  preconditions: [用户已登录, pure-random 接口返回失败]
+  tags: [ui]
+  source: manual
+  generated_from: spec/requirements/REQ-002.md
+  code_files: {ui: qa/ui/test_food_randomizer_ui.py}
+  page: /tools/food_randomizer/
+  steps:
+    - 点击开始选择
+    - 确认错误提示
+  assertions:
+    - 弹出包含测试错误的提示
+    - 结果区保持不可见
+    - 开始选择按钮恢复可点击
+
+- id: REQ-002-07
+  title: 评分弹窗的星星与快捷评分
+  type: ui
+  priority: P1
+  requirement: REQ-002
+  acceptance: [AC-9]
+  preconditions: [用户已登录]
+  tags: [ui]
+  source: manual
+  generated_from: spec/requirements/REQ-002.md
+  code_files: {ui: qa/ui/test_food_randomizer_ui.py}
+  page: /tools/food_randomizer/
+  steps:
+    - 打开评分弹窗
+    - 点击第三颗星
+    - 点击超爱快捷按钮
+    - 点击取消
+  assertions:
+    - 弹窗打开时可见
+    - 点击第三颗星后有三颗星处于激活态
+    - 点击超爱后有五颗星处于激活态
+    - 点击取消后弹窗不可见
+
+- id: REQ-002-08
+  title: 未评分时提交被拦截
+  type: ui
+  priority: P2
+  requirement: REQ-002
+  acceptance: [AC-9]
+  preconditions: [用户已登录]
+  tags: [ui]
+  source: manual
+  generated_from: spec/requirements/REQ-002.md
+  code_files: {ui: qa/ui/test_food_randomizer_ui.py}
+  page: /tools/food_randomizer/
+  steps:
+    - 打开评分弹窗
+    - 直接点击提交评分
+  assertions:
+    - 弹出「请先进行评分」提示
+    - 弹窗仍然可见
+
+- id: REQ-002-09
+  title: 心情价格与饮食禁忌应影响推荐请求
+  type: ui
+  priority: P1
+  requirement: REQ-002
+  acceptance: [AC-10]
+  preconditions: [用户已登录]
+  tags: [ui, known-defect]
+  source: manual
+  generated_from: spec/requirements/REQ-002.md
+  code_files: {ui: qa/ui/test_food_randomizer_ui.py}
+  page: /tools/food_randomizer/
+  steps:
+    - 选中兴奋、高端享受、不吃辣
+    - 点击开始选择
+  assertions:
+    - 发出的请求体里包含心情字段
+    - 发出的请求体里包含价格字段
+    - 发出的请求体里包含饮食禁忌字段

@@ -434,3 +434,4 @@ media/tool_outputs/
 /allure-report/
 qa/generated/cases/.rejected.json
 qa/midscene/results/
+qa/artifacts.bak-*/
