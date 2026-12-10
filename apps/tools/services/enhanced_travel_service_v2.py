@@ -58,7 +58,7 @@ class MultiAPITravelService:
             "gemini": {
                 "base_url": "https://generativelanguage.googleapis.com/v1beta",
                 "api_key": getattr(settings, "GEMINI_API_KEY", ""),
-                "model": "models/gemini-3.8-flash",
+                "model": f"models/{getattr(settings, 'GEMINI_MODEL', 'gemini-3.5-flash-lite')}",
                 "max_tokens": 4000,
                 "timeout": 60,
                 "priority": 4,

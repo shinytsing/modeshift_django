@@ -10,6 +10,8 @@ import base64
 from typing import List, Dict, Any
 from pathlib import Path
 
+from django.conf import settings
+
 logger = logging.getLogger(__name__)
 
 
@@ -32,7 +34,7 @@ class GeminiGradingService:
                     logger.info("💡 Gemini将通过代理访问")
 
                 genai.configure(api_key=self.api_key)
-                self.model = genai.GenerativeModel("gemini-3.8-flash")
+                self.model = genai.GenerativeModel(getattr(settings, "GEMINI_MODEL", "gemini-3.5-flash-lite"))
 
                 if self.proxy:
                     logger.info("✅ Gemini Vision服务初始化成功（通过代理）")

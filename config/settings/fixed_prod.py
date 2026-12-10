@@ -26,7 +26,6 @@ INSTALLED_APPS = [
     # 核心应用
     "apps.tools",
     "apps.users",
-    "apps.content",
 ]
 
 # 最简化中间件

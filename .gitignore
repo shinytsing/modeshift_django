@@ -358,6 +358,7 @@ qatoolbox*.tar.gz
 
 # Isolated QA automation artifacts
 qa/artifacts/
+qa/midscene/midscene_run/
 
 # Local development and generated QA output
 .venv/
@@ -382,6 +383,12 @@ Boss直聘验证码*.md
 verification_codes.json
 used_codes.json
 .mypy_cache/
+
+# Local IDE and generated test artifacts
+.playwright-cli/
+.playwright-mcp/
+*.dataless-backup
+**/target/
 data/test_results/
 media/tool_outputs/
 
@@ -418,3 +425,12 @@ media/tool_outputs/
 /ningbo_page_screenshot.png
 /*_marked.jpg
 /*.tar.gz
+
+# WorkBuddy 本地会话与记忆数据（本地专用，不入库）
+.workbuddy/
+.workbuddy-ai/
+
+# 本地生成的测试报告、执行结果与截图（可重建，不入库）
+/allure-report/
+qa/generated/cases/.rejected.json
+qa/midscene/results/

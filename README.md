@@ -104,10 +104,12 @@ cp .env.production .env
 ```
 QAToolBox/
 ├── apps/                    # Django应用
+│   └── testing/              # 测试展示页面视图
 ├── config/                  # 配置文件
 ├── static/                  # 静态文件
 ├── media/                   # 媒体文件
 ├── templates/               # 模板文件
+│   └── testing/              # 测试展示页面模板
 ├── requirements.txt         # Python依赖
 ├── docker-compose.yml       # Docker编排
 ├── Dockerfile              # Docker镜像

@@ -375,6 +375,7 @@ from .views.java_boss_qr_views import (
 from .views.test_qr_views import test_qr_api
 
 from .views.ai_assistant_views import ai_assistant_api, ai_assistant_features_api
+from .views.qa_agent_views import qa_agent_api, qa_agent_page
 
 # 🔧 基础工具视图
 from .views.basic_tools_views import (
@@ -1474,6 +1475,8 @@ urlpatterns = [
     # AI助手相关API路由
     path("api/ai-assistant/", ai_assistant_api, name="ai_assistant_api"),
     path("api/ai-assistant/features/", ai_assistant_features_api, name="ai_assistant_features_api"),
+    path("qa-agent/", qa_agent_page, name="qa_agent_page"),
+    path("api/qa-agent/", qa_agent_api, name="qa_agent_api"),
     # Trojan代理服务相关路由
     path("trojan/", TrojanDashboardView.as_view(), name="trojan_dashboard"),
     path("trojan/dashboard/", TrojanDashboardView.as_view(), name="trojan_dashboard"),

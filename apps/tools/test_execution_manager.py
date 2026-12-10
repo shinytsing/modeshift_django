@@ -12,6 +12,7 @@ from typing import Any
 
 from .services.llm_service import get_llm_service
 from .services.test_execution_service import ExecutionPlanError, build_execution_plan, execute_plan, normalize_target_url
+from .services.testcase_pipeline import evaluate_case_document, evaluate_execution_report
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +67,9 @@ class TestExecutionManager:
     ) -> str:
         if not str(test_cases or "").strip():
             raise ExecutionPlanError("没有可执行的生成结果")
+        quality = evaluate_case_document(test_cases)
+        if not quality["passed"]:
+            raise ExecutionPlanError("用例质量门禁未通过：" + "；".join(quality["issues"][:5]))
         if len(test_cases) > 100_000:
             raise ExecutionPlanError("生成结果过大，请先缩小用例范围")
         target = normalize_target_url(target_url)
@@ -93,6 +97,7 @@ class TestExecutionManager:
             "current_step": "等待执行",
             "plan_summary": None,
             "report": None,
+            "quality": quality,
             "error": None,
             "created_at": datetime.now().isoformat(),
             "started_at": None,
@@ -159,6 +164,7 @@ class TestExecutionManager:
                 ),
                 browser_cookies=browser_cookies,
             )
+            report["system_gate"] = evaluate_execution_report(report)
             self._update(
                 task_id,
                 status="completed",

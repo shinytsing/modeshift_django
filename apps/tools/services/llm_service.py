@@ -18,6 +18,8 @@ from enum import Enum
 
 logger = logging.getLogger(__name__)
 
+from django.conf import settings
+
 # 创建全局Session，明确禁用代理
 import os
 import urllib3
@@ -346,7 +348,7 @@ class GeminiService(LLMService):
         # Keep both names supported because Google documents both env vars.
         self.api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
         self.base_url = "https://generativelanguage.googleapis.com/v1beta"
-        self.model = "gemini-3.8-flash"
+        self.model = getattr(settings, "GEMINI_MODEL", "gemini-3.5-flash-lite")
 
     def is_available(self) -> bool:
         return bool(self.api_key)

@@ -79,7 +79,6 @@ for app in optional_third_party:
 LOCAL_APPS = []
 local_app_candidates = [
     "apps.users",
-    "apps.content",
     "apps.tools",
     "apps.share",
     "apps.grading",
@@ -170,6 +169,9 @@ REDIS_URL = os.environ.get("REDIS_URL", "redis://redis:6379/0")
 # both production settings modules.
 DEEPSEEK_API_KEY = os.environ.get("DEEPSEEK_API_KEY", "")
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY", "")
+# 与 base.py 保持一致，模型名统一配置
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+GEMINI_PROXY = os.environ.get("GEMINI_PROXY") or os.environ.get("HTTPS_PROXY", "")
 
 # Mini-program login credentials are injected by Compose/GitHub Actions.
 WECHAT_MINIPROGRAM_APPID = os.environ.get("WECHAT_MINIPROGRAM_APPID", "")

@@ -28,6 +28,7 @@ def test_cleanup_rejects_non_development_settings(monkeypatch):
         require_local_cleanup_settings()
 
 
+@pytest.mark.django_db
 def test_local_cleanup_is_safe_inside_a_browser_event_loop():
     """Playwright keeps an asyncio loop active during synchronous fixture teardown."""
     email = f"qa-e2e-{uuid4().hex}@example.invalid"

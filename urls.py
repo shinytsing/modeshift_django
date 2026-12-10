@@ -42,7 +42,7 @@ from views import (
 )
 
 # 导入测试展示相关视图
-from testing_views import (
+from apps.testing.views import (
     testing_dashboard_view,
     testing_functional_view,
     testing_api_view,
@@ -155,7 +155,6 @@ urlpatterns = [
         "accounts/google/login/",
         RedirectView.as_view(url="/auth/google/", query_string=True),
     ),
-    path("content/", include("apps.content.urls", namespace="content")),
     path("share/", include("apps.share.urls", namespace="share")),
     # allauth 登录/注册
     path("accounts/", include("allauth.urls")),

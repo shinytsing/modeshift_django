@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import math
 import re
+import requests
 from pathlib import Path
 from typing import Iterable
 
@@ -189,8 +190,8 @@ def _tokens(text: str) -> list[str]:
     return words or list(text.lower())
 
 
-def embed(text: str) -> list[float]:
-    """Create a stable, local feature-hashing vector without an API dependency."""
+def _local_embed(text: str) -> list[float]:
+    """Small deterministic test fallback when no embedding service is configured."""
     vector = [0.0] * VECTOR_DIMENSIONS
     for token in _tokens(text):
         digest = hashlib.blake2b(token.encode("utf-8"), digest_size=4).digest()
@@ -200,7 +201,27 @@ def embed(text: str) -> list[float]:
     return [value / magnitude for value in vector] if magnitude else vector
 
 
+def embed(text: str) -> list[float]:
+    """Create an embedding through an OpenAI-compatible service."""
+    api_key = getattr(settings, "RAG_EMBEDDING_API_KEY", None)
+    if not api_key:
+        return _local_embed(text)
+    response = requests.post(
+        f"{getattr(settings, 'RAG_EMBEDDING_BASE_URL', '').rstrip('/')}/embeddings",
+        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        json={"model": getattr(settings, "RAG_EMBEDDING_MODEL", "text-embedding-3-small"), "input": text},
+        timeout=30,
+    )
+    response.raise_for_status()
+    data = response.json().get("data") or []
+    if not data or not isinstance(data[0].get("embedding"), list):
+        raise RagInputError("Embedding 服务返回了无效向量")
+    return data[0]["embedding"]
+
+
 def cosine_similarity(first: list[float], second: list[float]) -> float:
+    if len(first) != len(second):
+        return 0.0
     return sum(a * b for a, b in zip(first, second))
 
 

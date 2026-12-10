@@ -388,7 +388,7 @@
 
     <!-- 操作按钮 -->
     <div class="action-buttons">
-        <a href="{% url 'training_plan_editor' %}" class="action-btn btn-custom">
+        <a href="{% url 'tools:training_plan_editor' %}" class="action-btn btn-custom">
             <i class="fas fa-edit"></i> 自定义计划
         </a>
         <button class="action-btn btn-preview" onclick="previewAllModes()">
@@ -407,7 +407,7 @@
         <i class="fas fa-check-circle"></i>
         <h3>导入成功！</h3>
         <p id="successText"></p>
-        <a href="{% url 'training_plan_editor' %}" class="action-btn btn-preview" style="margin-top: 15px;">
+        <a href="{% url 'tools:training_plan_editor' %}" class="action-btn btn-preview" style="margin-top: 15px;">
             <i class="fas fa-edit"></i> 查看我的计划
         </a>
     </div>
@@ -597,7 +597,7 @@ class TrainingModeSelector {
 
 // 预览所有模式
 function previewAllModes() {
-    window.location.href = '{% url "training_plan_editor" %}';
+    window.location.href = '{% url "tools:training_plan_editor" %}';
 }
 
 // 初始化选择器

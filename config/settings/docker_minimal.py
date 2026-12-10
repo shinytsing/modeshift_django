@@ -100,7 +100,6 @@ INSTALLED_APPS = [
     "django_filters",
     "channels",
     "apps.users",
-    "apps.content",
     "apps.tools",
 ]
 

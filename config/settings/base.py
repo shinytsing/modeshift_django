@@ -84,7 +84,6 @@ INSTALLED_APPS = [
     "allauth.socialaccount.providers.google",
     # 自定义应用
     "apps.users",
-    "apps.content",
     "apps.tools",
     "apps.share",
     "apps.grading",
@@ -276,6 +275,20 @@ REST_FRAMEWORK = {
 # 第三方API配置
 DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+
+# Gemini 模型名集中配置。
+# 之前每个 service 各自硬编码 "gemini-3.8-flash"（该模型已下线），
+# 结果一处改名要改 4 个文件，且改漏就 404。统一从这里取。
+# 可用值见 https://ai.google.dev/gemini-api/docs/models
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+# 走代理访问 Gemini 时用；不设则直连
+GEMINI_PROXY = os.getenv("GEMINI_PROXY") or os.getenv("HTTPS_PROXY") or ""
+
+# OpenAI-compatible embedding service used by the requirement RAG index.
+# Leave unset in local tests to keep the deterministic test double available.
+RAG_EMBEDDING_API_KEY = os.getenv("RAG_EMBEDDING_API_KEY") or os.getenv("OPENAI_API_KEY")
+RAG_EMBEDDING_BASE_URL = os.getenv("RAG_EMBEDDING_BASE_URL", "https://api.openai.com/v1")
+RAG_EMBEDDING_MODEL = os.getenv("RAG_EMBEDDING_MODEL", "text-embedding-3-small")
 
 # 站点配置（用于captcha）
 SITE_ID = 1

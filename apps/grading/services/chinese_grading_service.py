@@ -10,6 +10,8 @@ import json
 from typing import Dict, Any
 from PIL import Image
 
+from django.conf import settings
+
 logger = logging.getLogger(__name__)
 
 
@@ -93,7 +95,7 @@ class ChineseGradingService:
             from PIL import Image
 
             genai.configure(api_key=self.gemini_api_key)
-            model = genai.GenerativeModel("gemini-3.8-flash")
+            model = genai.GenerativeModel(getattr(settings, "GEMINI_MODEL", "gemini-3.5-flash-lite"))
 
             image = Image.open(image_path)
 

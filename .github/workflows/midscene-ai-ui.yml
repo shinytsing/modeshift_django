@@ -76,6 +76,7 @@ jobs:
         shell: bash
         run: |
           python manage.py migrate --noinput
+          python manage.py shell -c 'from qa.midscene.setup_local_user import main; main()'
           python manage.py runserver 127.0.0.1:8000 --noreload > /tmp/django-midscene.log 2>&1 &
           for attempt in {1..30}; do
             if curl --fail --silent http://127.0.0.1:8000/health/ >/dev/null; then

@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional
 
 from .utils import DeepSeekClient
 from .services.llm_service import get_llm_service
+from .services.testcase_pipeline import evaluate_case_document, save_case_record
 
 logger = logging.getLogger(__name__)
 
@@ -320,6 +321,14 @@ class AsyncTaskManager:
 
             # 使用真实AI服务生成测试用例（支持接续生成）
             result = self._generate_with_ai_service_continue(requirement, user_prompt, task_id)
+            quality = evaluate_case_document(result)
+            case_id = save_case_record(
+                self.storage_dir,
+                content=result,
+                requirement=requirement,
+                model_id=task.get("model_id") or "auto",
+                quality=quality,
+            )
 
             # 步骤7: 完成 (90-100%)
             time.sleep(3)  # 增加完成后的等待时间
@@ -328,6 +337,8 @@ class AsyncTaskManager:
                 self.tasks[task_id]["progress"] = 100
                 self.tasks[task_id]["current_step"] = "生成完成"
                 self.tasks[task_id]["result"] = result
+                self.tasks[task_id]["quality"] = quality
+                self.tasks[task_id]["case_id"] = case_id
                 self.tasks[task_id]["completed_at"] = datetime.now().isoformat()
                 self._save_tasks_to_storage()
 

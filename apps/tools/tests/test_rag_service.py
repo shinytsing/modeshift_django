@@ -1,5 +1,6 @@
 from django.contrib.auth.models import User
 from django.test import TestCase
+from unittest.mock import patch
 
 from apps.tools.models.rag_models import RequirementChunk, RequirementDocument
 from apps.tools.services.rag_service import (
@@ -36,6 +37,19 @@ class RagServiceTests(TestCase):
         results = search_chunks(self.user, "登录验证码过期怎么测试")
         self.assertEqual(results[0]["sequence"], 1)
         self.assertIn("验证码", results[0]["content"])
+
+    @patch("apps.tools.services.rag_service.requests.post")
+    def test_embed_uses_configured_embedding_service(self, post):
+        post.return_value.json.return_value = {"data": [{"embedding": [0.1, 0.2]}]}
+        post.return_value.raise_for_status.return_value = None
+        with self.settings(
+            RAG_EMBEDDING_API_KEY="test-key",
+            RAG_EMBEDDING_BASE_URL="https://embedding.example/v1",
+            RAG_EMBEDDING_MODEL="test-embedding",
+        ):
+            self.assertEqual(embed("登录规则"), [0.1, 0.2])
+        post.assert_called_once()
+        self.assertEqual(post.call_args.kwargs["json"]["model"], "test-embedding")
 
     def test_search_chunks_is_limited_to_selected_documents(self):
         other = RequirementDocument.objects.create(

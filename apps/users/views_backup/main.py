@@ -17,7 +17,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
-from apps.content.views import admin_required
+from apps.users.decorators import admin_required
 
 from ..forms import ProfileEditForm, UserRegistrationForm
 from ..models import Profile, UserActionLog, UserActivityLog, UserMembership, UserRole, UserSessionStats, UserStatus, UserTheme

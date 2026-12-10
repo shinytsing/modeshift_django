@@ -14,8 +14,13 @@ from urllib.error import URLError
 from urllib.parse import urlparse
 from urllib.request import urlopen
 
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from apps.tools.services.testcase_pipeline import evaluate_case_document, evaluate_execution_report
+
+
 DEFAULT_BASE_URL = "http://127.0.0.1:8000"
 ARTIFACTS_DIRECTORY = PROJECT_ROOT / "qa" / "artifacts"
 
@@ -78,6 +83,29 @@ def generate_allure_report() -> None:
     )
     if completed.returncode:
         print("WARNING: Allure HTML report generation failed; pytest artifacts remain available.")
+
+
+def run_ai_quality_gate(environment: dict[str, str]) -> int:
+    """Gate optional real-model artifacts without making the normal suite call an LLM."""
+    output_path = environment.get("AI_CASE_OUTPUT")
+    report_path = environment.get("AI_EXECUTION_REPORT")
+    if not output_path and not report_path:
+        return 0
+    if output_path:
+        content = Path(output_path).read_text(encoding="utf-8")
+        quality = evaluate_case_document(content)
+        print(f"AI_CASE_OUTPUT quality score={quality['score']} cases={quality['case_count']}")
+        if not quality["passed"]:
+            print("AI quality gate failed: " + "; ".join(quality["issues"][:5]))
+            return 1
+    if report_path:
+        report = __import__("json").loads(Path(report_path).read_text(encoding="utf-8"))
+        system_gate = evaluate_execution_report(report)
+        print(f"AI_EXECUTION_REPORT system_gate_passed={system_gate['passed']}")
+        if not system_gate["passed"]:
+            print("AI system gate failed: " + "; ".join(system_gate["issues"][:5]))
+            return 1
+    return 0
 
 
 def parse_arguments(arguments: list[str] | None = None) -> list[str]:
@@ -149,7 +177,8 @@ def main(arguments: list[str] | None = None) -> int:
             check=False,
         )
         generate_allure_report()
-        return pytest_result.returncode
+        ai_gate_result = run_ai_quality_gate(environment)
+        return pytest_result.returncode or ai_gate_result
     finally:
         if server and server.poll() is None:
             server.send_signal(signal.SIGTERM)

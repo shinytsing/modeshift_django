@@ -6,11 +6,12 @@ diagnostics. Use the following entry points for day-to-day development and quali
 | Area | Canonical location | Use it for |
 | --- | --- | --- |
 | Django application | `apps/`, `config/`, `templates/`, `manage.py` | Product code, settings, routes, templates, and local server startup |
+| Testing showcase | `apps/testing/`, `templates/testing/` | Test-method demonstration pages and their views |
 | Deployment | `docker/`, `start-gunicorn.sh`, `start*.sh` | Container and server operations |
 | Shift-left QA gate | `qa/` | Maintained pytest API contracts, Playwright UI scenarios, and Allure evidence |
 | CI workflow | `.github/workflows/testing-system.yml` | Pull-request and branch quality gate |
 | Product and operations docs | `docs/guides/`, `docs/deployment/`, `docs/testing/` | Setup, deployment, and presentation material |
-| Historical tests and diagnostics | `tests/`, `test_files/`, `testing_system/`, root `test_*` files | Legacy/manual references; do not use as the CI entry point |
+| Historical tests and diagnostics | `tests/`, `test_files/`, `testing_system/`, `scripts/manual/` | Legacy/manual references; do not use as the CI entry point |
 
 ## Quality-gate commands
 

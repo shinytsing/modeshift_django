@@ -38,6 +38,7 @@ def _serialize_task(task: dict) -> dict:
         "max_cases": task.get("max_cases"),
         "allow_mutations": task.get("allow_mutations", False),
         "plan_summary": task.get("plan_summary"),
+        "quality": task.get("quality"),
         "created_at": task.get("created_at"),
         "started_at": task.get("started_at"),
         "completed_at": task.get("completed_at"),

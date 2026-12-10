@@ -74,7 +74,6 @@ LOCAL_APPS = []
 local_app_paths = [
     "apps.users",
     "apps.tools",
-    "apps.content",
     "apps.share",
 ]
 

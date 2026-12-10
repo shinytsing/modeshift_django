@@ -16,7 +16,7 @@ def base_url() -> str:
 
 
 @pytest.fixture
-def qa_user_cleanup(base_url: str):
+def qa_user_cleanup(base_url: str, django_db_blocker):
     """Register before signup so teardown also runs after a failed assertion."""
     from qa.support.auth import auth_mutations_are_allowed
 
@@ -25,4 +25,5 @@ def qa_user_cleanup(base_url: str):
     require_local_cleanup_settings()
     emails: list[str] = []
     yield emails.append
-    delete_local_qa_users(emails)
+    with django_db_blocker.unblock():
+        delete_local_qa_users(emails)
