@@ -56,6 +56,11 @@ _REQ_ID = re.compile(r"(REQ-[A-Z0-9]+-\d+)")
 _REQ_ID_UNDERSCORE = re.compile(r"(?:REQ|req)[_-](\d+)[_-](\d+)")
 _AC_TOKEN = re.compile(r"AC[_-]?(\d+)", re.I)
 _IMAGE_TYPES = {"image/png", "image/jpg", "image/jpeg", "image/gif", "image/webp", "image/svg+xml"}
+_VIDEO_TYPES = {"video/webm", "video/mp4"}
+_VIDEO_EXTS = (".webm", ".mp4")
+# pytest-playwright 把录屏放进 slugify(nodeid) 目录；中文函数名会被删、
+# 下划线与连字符也不稳定。因此只取 test_ac8 -> "ac8" 这类 ASCII 锚点做关联。
+_VIDEO_ANCHOR = re.compile(r"test[_-]?ac(\d+)", re.I)
 
 
 # --------------------------------------------------------------------------- #
@@ -125,7 +130,7 @@ def _parse_junit(path: Path) -> dict:
                     "req_id": "",
                     "spec": None,
                     "allure": None,
-                    "evidence": {"images": [], "texts": []},
+                    "evidence": {"images": [], "texts": [], "videos": []},
                 }
             )
 
@@ -386,7 +391,9 @@ def _attach_allure(
             atype = a.get("type") or ""
             aname = a.get("name") or "附件"
             src_path = results_dir / src
-            if atype in _IMAGE_TYPES or src.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp")):
+            is_image = atype in _IMAGE_TYPES or src.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp"))
+            is_video = atype in _VIDEO_TYPES or src.lower().endswith(_VIDEO_EXTS)
+            if is_image or is_video:
                 if not src_path.is_file():
                     continue
                 if src not in copied:
@@ -396,13 +403,119 @@ def _attach_allure(
                     except OSError:
                         continue
                     copied[src] = f"{rel_assets}/{dest.name}"
-                c["evidence"]["images"].append({"name": aname, "src": copied[src]})
+                if is_video:
+                    c["evidence"]["videos"].append({"name": aname, "src": copied[src]})
+                else:
+                    c["evidence"]["images"].append({"name": aname, "src": copied[src]})
             else:
                 try:
                     content = src_path.read_text(encoding="utf-8", errors="replace")[:8000]
                 except OSError:
                     continue
                 c["evidence"]["texts"].append({"name": aname, "type": atype or "text", "content": content})
+
+
+def _video_anchor(text: str) -> str:
+    m = _VIDEO_ANCHOR.search(text or "")
+    return "ac" + m.group(1) if m else ""
+
+
+def _attach_videos(
+    cases: list[dict],
+    video_dir: Path | None,
+    assets_dir: Path,
+    out_dir: Path,
+) -> tuple[list[str], list[dict]]:
+    """关联 pytest-playwright ``--video=on`` 产出的录屏。
+
+    目录名是 ``slugify(nodeid)``，中文函数名被删、连接符不稳定，
+    故按 ``ac8`` / ``ac10`` 这类 ASCII 锚点匹配。同一锚点下若有多条用例
+    （例如 AC-8 的两个分支），共享该目录的全部片段并在名称里标注，
+    不伪造「某条用例专属录屏」。未匹配的片段进证据画廊并写进口径说明。
+    """
+    notes: list[str] = []
+    orphans: list[dict] = []
+    if not video_dir or not video_dir.is_dir():
+        return notes, orphans
+    files = sorted(p for p in video_dir.rglob("*") if p.is_file() and p.suffix.lower() in _VIDEO_EXTS)
+    if not files:
+        return notes, orphans
+
+    assets_dir.mkdir(parents=True, exist_ok=True)
+    rel_assets = os.path.relpath(assets_dir, out_dir).replace(os.sep, "/")
+    copied: dict[str, str] = {}
+    total_bytes = 0
+
+    for p in files:
+        key = str(p.resolve())
+        if key not in copied:
+            safe_dir = re.sub(r"[^A-Za-z0-9_-]", "-", p.parent.name)[:48]
+            dest = assets_dir / f"video-{safe_dir}-{p.name}"
+            try:
+                shutil.copy2(p, dest)
+            except OSError:
+                continue
+            copied[key] = f"{rel_assets}/{dest.name}"
+        src = copied[key]
+        try:
+            total_bytes += p.stat().st_size
+        except OSError:
+            pass
+
+        anchor = _video_anchor(p.parent.name)
+        targets = [c for c in cases if anchor and _video_anchor(c["name"]) == anchor]
+        item = {
+            "name": f"操作录屏 · {p.parent.name[:56]}",
+            "src": src,
+            "size_kb": round(p.stat().st_size / 1024),
+        }
+        if targets:
+            for c in targets:
+                c["evidence"]["videos"].append(dict(item))
+            if len(targets) > 1:
+                notes.append(
+                    f"录屏目录 {p.parent.name[:40]} 命中 {len(targets)} 条同锚点用例，"
+                    "片段为共享证据（pytest-playwright 目录名不含中文函数名，无法逐条区分）"
+                )
+        else:
+            orphans.append(dict(item))
+            notes.append(f"录屏 {p.parent.name[:40]} 未匹配到用例，已放入证据画廊")
+
+    notes.append(
+        f"录屏来源：{video_dir}（{len(files)} 个片段 / {total_bytes / 1024 / 1024:.1f} MiB），"
+        "由 --video=on 在真实浏览器中录制"
+    )
+    return notes, orphans
+
+
+def _prune_assets(assets_dir: Path, doc: dict) -> int:
+    """删掉本次报告未引用的历史附件。
+
+    截图/录屏文件名带随机 hash，多次试跑会在 assets 里留下孤儿文件
+    （实测 3 次试跑后 80 个文件里 45 个已不被引用、占 12 MiB）。
+    每次渲染后按 doc 的引用集清理，保持目录可整包拷走且不膨胀。
+    """
+    if not assets_dir.is_dir():
+        return 0
+    referenced: set[str] = set()
+    for s in doc.get("suites") or []:
+        for c in s.get("cases") or []:
+            for key in ("images", "videos"):
+                for item in (c.get("evidence") or {}).get(key) or []:
+                    if item.get("src"):
+                        referenced.add(Path(item["src"]).name)
+    for item in doc.get("orphan_videos") or []:
+        if item.get("src"):
+            referenced.add(Path(item["src"]).name)
+    removed = 0
+    for f in assets_dir.iterdir():
+        if f.is_file() and f.name not in referenced:
+            try:
+                f.unlink()
+                removed += 1
+            except OSError:
+                pass
+    return removed
 
 
 # --------------------------------------------------------------------------- #
@@ -534,6 +647,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--spec", action="append", default=[], help="需求规格 YAML，可重复")
     p.add_argument("--source-root", action="append", default=[], help="测试源码根，用于 AST 提取，可重复")
     p.add_argument("--coverage", default="", help="coverage.py 的 coverage.xml（可选）")
+    p.add_argument(
+        "--video-dir",
+        default="",
+        help="pytest-playwright --output 目录，递归扫描 webm/mp4 并挂到用例",
+    )
     p.add_argument("--meta", action="append", default=[], metavar="K=V", help="环境元数据，可重复")
     p.add_argument("--note", action="append", default=[], help="口径说明，可重复")
     p.add_argument("--hero-chip", action="append", default=[], help="Hero 区补充标签，可重复")
@@ -627,7 +745,17 @@ def main(argv: list[str] | None = None) -> int:
         )
         s["totals"] = {k: sum(1 for c in s["cases"] if c["status"] == k) for k in _STATUS_ORDER}
 
+    all_cases = [c for s in suites for c in s["cases"]]
+    video_notes, orphan_videos = _attach_videos(
+        all_cases,
+        Path(args.video_dir) if args.video_dir else None,
+        assets,
+        out_dir,
+    )
+    notes += video_notes
+
     doc = _build_document(args, suites, notes, specs)
+    doc["orphan_videos"] = orphan_videos
     written = [_write_report(template, doc, out)]
 
     if args.split:
@@ -644,12 +772,17 @@ def main(argv: list[str] | None = None) -> int:
             ] + (args.hero_chip or [])
             written.append(_write_report(template, sub, out_dir / f"{stem}-{s['kind']}{suffix}"))
 
+    pruned = _prune_assets(assets, doc)
     total = sum(len(s["cases"]) for s in suites)
     passed = sum(s["totals"]["passed"] for s in suites)
     print(f"OK: {total} cases / {passed} passed / {len(written)} report(s)")
     for w in written:
         print(f"  {w}  ({w.stat().st_size / 1024:.1f} KB)")
-    print(f"  assets: {assets} ({sum(1 for _ in assets.glob('*')) if assets.exists() else 0} files)")
+    print(
+        f"  assets: {assets} "
+        f"({sum(1 for _ in assets.glob('*')) if assets.exists() else 0} files, "
+        f"{pruned} stale removed)"
+    )
     return 0
 
 

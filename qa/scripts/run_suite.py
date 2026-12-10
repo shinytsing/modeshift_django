@@ -112,6 +112,8 @@ def generate_html_report(base_url: str) -> None:
         f"本次运行::mixed::{junit}",
         "--allure-results",
         str(ARTIFACTS_DIRECTORY / "allure-results"),
+        "--video-dir",
+        str(ARTIFACTS_DIRECTORY / "playwright-artifacts"),
         "--source-root",
         str(PROJECT_ROOT / "qa"),
         "--out",

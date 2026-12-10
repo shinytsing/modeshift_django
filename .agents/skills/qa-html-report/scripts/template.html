@@ -191,6 +191,11 @@ details.src summary{cursor:pointer;font-size:11.5px;color:var(--brand);font-weig
 .evi-txt .cap{font-size:10.5px;font-weight:650;color:var(--ink2);padding:7px 10px;border-bottom:1px solid var(--line);
   background:var(--panel2);display:flex;justify-content:space-between}
 .evi-txt pre{border:0;border-radius:0;max-height:170px;background:transparent;color:var(--ink2)}
+.evi-video{border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+.evi-video .cap{font-size:10.5px;font-weight:650;color:var(--ink2);padding:7px 10px;border-bottom:1px solid var(--line);
+  display:flex;justify-content:space-between;gap:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.evi-video video{display:block;width:100%;max-height:330px;background:#0b0f19}
+.vid-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:18px}
 html[data-theme="dark"] .evi-txt pre{background:transparent;color:#c3cde2}
 .step-line{display:flex;align-items:center;gap:8px;font-size:12px;padding:4px 0;color:var(--ink2)}
 .step-line .sd{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:0 0 auto}
@@ -322,7 +327,7 @@ $('#kpis').innerHTML=[
 /* ---------- tabs ---------- */
 const tabDefs=[{id:'overview',label:'总览',cnt:''},
   ...D.suites.map(s=>({id:'suite-'+s.id,label:s.name,cnt:s.cases.length})),
-  {id:'evidence',label:'证据',cnt:allCases().reduce((a,c)=>a+(c.evidence?.images?.length||0),0)},
+  {id:'evidence',label:'证据',cnt:(()=>{const s=new Set();allCases().forEach(c=>{(c.evidence?.images||[]).forEach(i=>s.add('i:'+i.src));(c.evidence?.videos||[]).forEach(v=>s.add('v:'+v.src))});(D.orphan_videos||[]).forEach(v=>s.add('v:'+v.src));return s.size})()},
   {id:'env',label:'环境与来源',cnt:''}];
 $('#tabs').innerHTML=tabDefs.map((t,i)=>'<button class="tab'+(i===0?' active':'')+'" data-t="'+t.id+'">'+esc(t.label)+(t.cnt!==''?'<span class="cnt">'+t.cnt+'</span>':'')+'</button>').join('');
 $('#tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;
@@ -383,10 +388,11 @@ function caseCard(c,idx){
   if(c.spec?.assertions?.length)blocks.push('<div class="blk"><h4>断言点</h4><ul class="asserts">'+c.spec.assertions.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul></div>');
   if(c.spec?.expected)blocks.push('<div class="blk"><h4>期望结果</h4><pre>'+esc(JSON.stringify(c.spec.expected,null,2))+'</pre></div>');
 
-  const imgs=c.evidence?.images||[],txts=c.evidence?.texts||[];
-  if(imgs.length||txts.length){
+  const imgs=c.evidence?.images||[],txts=c.evidence?.texts||[],vids=c.evidence?.videos||[];
+  if(imgs.length||txts.length||vids.length){
     let h='<div class="blk"><h4>执行证据</h4>';
     if(imgs.length)h+='<div class="evi-grid">'+imgs.map(im=>'<div class="evi-img" data-src="'+esc(im.src)+'" data-cap="'+esc(im.name)+'"><img src="'+esc(im.src)+'" alt="'+esc(im.name)+'"><div class="cap">'+esc(im.name)+'</div></div>').join('')+'</div>';
+    if(vids.length)h+='<div class="vid-grid" style="margin-top:10px">'+vids.map(v=>'<div class="evi-video"><div class="cap"><span>'+esc(v.name)+'</span><span class="dim mono">'+(v.size_kb||'?')+' KB</span></div><video controls preload="metadata" playsinline src="'+esc(v.src)+'"></video></div>').join('')+'</div>';
     if(txts.length)h+='<div style="margin-top:10px;display:grid;gap:9px">'+txts.map(t=>'<div class="evi-txt"><div class="cap"><span>'+esc(t.name)+'</span><span class="dim mono">'+esc(t.type||'text')+'</span></div><pre>'+esc(t.content)+'</pre></div>').join('')+'</div>';
     blocks.push(h+'</div>');
   }
@@ -497,6 +503,11 @@ D.suites.forEach(s=>{
   const imgs=[];allCases().forEach(c=>(c.evidence?.images||[]).forEach(im=>imgs.push({...im,case:c.display||c.name,suite:c._suite})));
   let h='<div class="sec-title">截图证据 <span class="dim" style="font-weight:400;font-size:12px">（'+imgs.length+' 张）</span></div>';
   h+=imgs.length?'<div class="gallery">'+imgs.map(im=>'<div class="evi-img" data-src="'+esc(im.src)+'" data-cap="'+esc(im.case)+' · '+esc(im.name)+'"><img src="'+esc(im.src)+'" alt="'+esc(im.name)+'"><div class="cap">'+esc(im.case)+' · '+esc(im.name)+'</div></div>').join('')+'</div>':'<div class="empty">该批次没有截图附件。</div>';
+  const vids=[],seen={};
+  allCases().forEach(c=>(c.evidence?.videos||[]).forEach(v=>{if(!seen[v.src]){seen[v.src]=1;vids.push({...v,case:c.display||c.name})}}));
+  (D.orphan_videos||[]).forEach(v=>{if(!seen[v.src]){seen[v.src]=1;vids.push({...v,case:'未归属片段'})}});
+  h+='<div class="sec-title" style="margin-top:20px">操作录屏 <span class="dim" style="font-weight:400;font-size:12px">（'+vids.length+' 段 · 可播放 / 拖动进度）</span></div>';
+  h+=vids.length?'<div class="vid-grid">'+vids.map(v=>'<div class="evi-video"><div class="cap"><span>'+esc(v.case)+' · '+esc(v.name)+'</span><span class="dim mono">'+(v.size_kb||'?')+' KB</span></div><video controls preload="metadata" playsinline src="'+esc(v.src)+'"></video></div>').join('')+'</div>':'<div class="empty">该批次没有录屏（pytest-playwright --video=on 才会产出）。</div>';
   const ev=allCases().filter(c=>(c.evidence?.texts||[]).length);
   h+='<div class="sec-title">文本 / 接口证据</div>';
   h+=ev.length?'<div class="card pad"><table class="tbl"><thead><tr><th>用例</th><th>附件</th><th>摘要</th></tr></thead><tbody>'+

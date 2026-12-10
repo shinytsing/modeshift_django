@@ -29,6 +29,7 @@ description: Generate a self-contained, detailed and visually polished HTML QA r
   --suite "API 接口自动化::api::qa_framework/reports/junit.xml" \
   --suite "UI 浏览器自动化::ui::qa/artifacts/junit.xml" \
   --allure-results qa/artifacts/allure-results \
+  --video-dir qa/artifacts/playwright-artifacts \
   --spec test-agent/spec/cases/REQ-001.yaml \
   --spec test-agent/spec/cases/REQ-002.yaml \
   --source-root qa --source-root qa_framework \
@@ -43,8 +44,9 @@ description: Generate a self-contained, detailed and visually polished HTML QA r
 
 - `qa/artifacts/report.html` — 合并总览（覆盖原 pytest-html 报告）
 - `qa/artifacts/report-api.html` / `report-ui.html` — 分测试集独立报告
-- `qa/artifacts/report-assets/` — 截图附件（相对路径引用，整目录可拷走）
+- `qa/artifacts/report-assets/` — 截图 + 录屏附件（相对路径引用，整目录可拷走）
 - `qa/artifacts/report-pytest.html` — 原始 pytest-html 报告保留为证据
+- `qa/artifacts/playwright-artifacts/` — pytest-playwright `--video=on` 的原始 webm / trace / 失败截图
 
 ## 运行链路已接入
 
@@ -72,6 +74,10 @@ generate_html_report()   # 新增
 4. **源码用 AST 提取**：按 classname 反查文件（`ui.test_x` + root `qa` → `qa/ui/test_x.py`），
    抽出 docstring、源码片段、行号、`pytest.mark.*` 标记。
 5. **验收标准覆盖**是「规格 AC 被本次用例关联」的追溯指标，**不是**需求验收完成度，也不是代码覆盖率。
+6. **录屏按 ASCII 锚点关联**：pytest-playwright 把 webm 放在 `slugify(nodeid)` 目录，
+   中文函数名会被转写、连接符不稳定。脚本只取 `test_ac8 → "ac8"` 这类锚点匹配用例名；
+   同锚点的多条用例（如 AC-8 的两个分支）共享该目录的全部片段并在口径说明里标注，
+   不伪造「某条用例专属录屏」。未匹配的片段进证据画廊，不丢证据。
 
 ## 报告里有什么（详细信息）
 
@@ -81,8 +87,35 @@ generate_html_report()   # 新增
 - 每条用例卡片：状态、耗时、优先级、AC 标签、源文件:行号、docstring、需求标题、
   测试步骤、断言点、期望结果、Allure 步骤、截图、页面 URL/标题、接口响应、stdout、
   失败/预期失败完整堆栈、源码片段（折叠）
-- 证据 Tab：截图画廊 + 灯箱、文本/接口证据表
+- 证据 Tab：截图画廊 + 灯箱、**操作录屏画廊（`<video controls>` 可播放/拖动）**、文本/接口证据表
+- 用例卡片内：截图 + 录屏内联播放器 + 文本证据，按用例聚合
 - 环境 Tab：数据批次来源表、coverage.py 行覆盖率与 Top 文件、运行环境元数据、口径说明
+
+## UI 证据规范：截图时机与「肉眼可见的错误」
+
+截图不是「点击后立刻拍」。规范在 `qa/ui/conftest.py` + 用例里，模板只负责呈现：
+
+1. **语义就绪再拍**：用例先 `expect(locator).to_be_visible()` / `to_have_text()`，
+   成功路径还要等 `animationContainer` 真正隐藏（`_wait_animation_end`，
+   因为 `showResult()` 有 3s 动画延迟），最后才 `evidence.capture(label)`。
+   `capture` 内部等 `document.fonts.ready` + 两帧 `requestAnimationFrame`，
+   保证截到的是人眼所见的成品状态，不是半渲染中间态。
+2. **附件名即状态说明**：每张图叫「状态截图 · 推荐结果渲染完成」「状态截图 · 接口失败终态」
+   而不是笼统的「页面截图」，报告里一眼能看出这张证明什么。
+3. **原生 alert 拍不到**：产品错误全是 `alert()`，浏览器对话框不属于页面 DOM，
+   截图里是空白。conftest 用 `add_init_script` 包一层 `window.alert`，
+   **保留原生调用**（dialog 断言与产品行为不变），额外注入全宽红色 DOM 镜像横幅，
+   让错误文字在截图里可见。这是测试证据，报告口径里明确标注「非产品自带 UI」。
+4. **缺陷在断言前可视化**：xfail 用例一旦 assert 抛出，后续截图不会执行。
+   因此先用 `evidence.show_defect()` 把实际请求体 / 缺失字段渲染成全宽橙色横幅并截图，
+   再执行断言 —— 报告里才有「肉眼可见的缺陷画面」而不只是一段堆栈。
+5. **失败瞬间兜底**：`pytest_runtest_makereport` 在 `report.failed` 时补拍
+   「失败瞬间的页面状态」，并附控制台 error、未捕获异常、失败请求、页面可见文本、
+   错误横幅文本。成功用例也保留一张「用例结束时的最终状态」。
+
+启用录屏：`qa/pytest.ini` 用 `--video=on --output=qa/artifacts/playwright-artifacts`。
+不要用 `retain-on-failure` —— 本仓库 UI 批次常是「全绿 + xfail」，
+0 个 `failed` 会让所有视频被删掉，报告里一段录屏都没有。
 
 ## Guardrails
 
@@ -90,5 +123,9 @@ generate_html_report()   # 新增
 - 产物自包含：CSS/JS 内联，无 CDN、无外部请求；图片用相对路径，整目录拷走即可看。
 - 主题默认跟随系统，可手动切换并记在 localStorage；打印时自动展开全部用例。
 - 别把 `report-assets/` 单独删掉，否则报告里的截图会断链。
+- 每次渲染会**清理 `report-assets/` 中本次未引用的历史附件**（截图/录屏文件名带随机
+  hash，多次试跑会累积孤儿文件）。想保留多次运行的证据，请给每次运行不同的 `--assets`。
+- `--video-dir` 指向的目录不存在时脚本静默跳过，不会让报告生成失败；
+  视频以相对路径拷进 `report-assets/`，整目录拷走即可离线播放。
 - 改完模板后用 Chrome 无头渲染截图自检：检查 KPI 数、Tab 数、图片 `naturalWidth>0`、
-  console 无 error、无残留 `%%` 占位符。
+  `<video>` 的 `readyState`/`duration`、console 无 error、无残留 `%%` 占位符。

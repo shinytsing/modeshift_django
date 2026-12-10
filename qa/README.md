@@ -69,11 +69,18 @@ rendered by `.agents/skills/qa-html-report/` (a reusable `template.html` plus a
 stdlib-only `render_report.py`) from `junit.xml`, `allure-results/`, the requirement
 specs in `test-agent/spec/cases/`, and the test source. It contains KPI cards,
 per-suite pass-rate rings, module distribution, a searchable/filterable case list
-with steps, assertions, screenshots, request/response evidence, failure traces and
-source snippets, plus environment and data-provenance tabs.
+with steps, assertions, screenshots, **playable operation recordings**, request/response
+evidence, failure traces and source snippets, plus environment and data-provenance tabs.
+
+UI evidence is captured at meaningful moments, not right after a click: each case waits
+for semantic readiness and for the loading animation to end before `evidence.capture(label)`,
+and the attachment name states which state the shot proves. Native `alert()` dialogs are
+mirrored into a visible in-page banner (the native dialog is still invoked), so error text
+is actually readable in screenshots. See `.agents/skills/qa-html-report/SKILL.md` for the
+full contract and `qa/pytest.ini` for `--video=on`.
 
 - `report-api.html` / `report-ui.html`: per-suite reports (`--split`)
-- `report-assets/`: screenshot attachments referenced by relative path
+- `report-assets/`: screenshot + webm attachments referenced by relative path
 - `report-pytest.html`: raw pytest-html output, kept as evidence
 - `allure-report/index.html`: original Allure report, still generated
 
@@ -129,10 +136,10 @@ sample and source-attribution checks are required before claiming those properti
 - `junit.xml`: machine-readable CI result
 - `report.html`: detailed HTML report (primary deliverable)
 - `report-pytest.html`: raw pytest-html execution report
-- `report-api.html` / `report-ui.html` / `report-assets/`: per-suite reports and screenshots
+- `report-api.html` / `report-ui.html` / `report-assets/`: per-suite reports, screenshots and recordings
 - `allure-results/`: Allure source data
 - `allure-report/`: rendered Allure HTML report for API and UI tests
-- `playwright/`: failure-only screenshot, video, and trace evidence
+- `playwright-artifacts/`: per-test webm recordings (`--video=on`), plus failure-only screenshot and trace
 
 The contracts and risk rationale live in [project context](../.agents/qa-project-context.md) and
 the reusable API/UI agent workflows live under `.agents/skills/`.
