@@ -1,0 +1,94 @@
+# 由 cli gen --from-requirement REQ-001 自动生成，已人工 review 调整断言措辞。
+# 需求：spec/requirements/REQ-001.md
+# 模型：gemini-3.5-flash-lite
+# 生成物由 cli build 覆盖，改用例只改本文件。
+
+- id: REQ-001-01
+  title: 3D简历页展示高杰与测试开发工程师
+  type: ui
+  priority: P0
+  requirement: REQ-001
+  acceptance:
+  - AC-1
+  page: /resume-3d/
+  steps:
+  - 访问 /resume-3d/ 页面
+  assertions:
+  - 页面上同时能看到"高杰"和"测试开发工程师"这两个词
+  source: ai:gemini-3.5-flash-lite
+  generated_from: spec/requirements/REQ-001.md
+  code_files:
+    ui: qa/ui/generated/test_spec_ui.py
+    ai: qa/midscene/generated/cases.yaml
+- id: REQ-001-02
+  title: 3D简历页导航栏包含四个入口
+  type: ui
+  priority: P0
+  requirement: REQ-001
+  acceptance:
+  - AC-2
+  page: /resume-3d/
+  steps:
+  - 访问 /resume-3d/ 页面
+  assertions:
+  - 页面上同时能看到"经历"、"质量路径"、"能力栈"和"教育"这四个词
+  source: ai:gemini-3.5-flash-lite
+  generated_from: spec/requirements/REQ-001.md
+  code_files:
+    ui: qa/ui/generated/test_spec_ui.py
+    ai: qa/midscene/generated/cases.yaml
+- id: REQ-001-03
+  title: 3D简历页包含下载简历PDF按钮
+  type: ui
+  priority: P1
+  requirement: REQ-001
+  acceptance:
+  - AC-3
+  page: /resume-3d/
+  steps:
+  - 访问 /resume-3d/ 页面
+  assertions:
+  - 页面上能看到"下载简历 PDF"按钮
+  source: ai:gemini-3.5-flash-lite
+  generated_from: spec/requirements/REQ-001.md
+  code_files:
+    ui: qa/ui/generated/test_spec_ui.py
+    ai: qa/midscene/generated/cases.yaml
+- id: REQ-001-04
+  title: 健康检查接口返回成功状态
+  type: api
+  priority: P0
+  requirement: REQ-001
+  acceptance:
+  - AC-4
+  request:
+    method: GET
+    path: /health/
+    auth: none
+  expected:
+    status: 200
+    json:
+      status: healthy
+  source: ai:gemini-3.5-flash-lite
+  generated_from: spec/requirements/REQ-001.md
+  code_files:
+    api: qa_framework/tests/generated/test_spec_api.py
+- id: REQ-001-05
+  title: 健康检查接口无需鉴权即可访问
+  type: api
+  priority: P0
+  requirement: REQ-001
+  acceptance:
+  - AC-5
+  request:
+    method: GET
+    path: /health/
+    auth: none
+  expected:
+    status: 200
+    json:
+      status: healthy
+  source: ai:gemini-3.5-flash-lite
+  generated_from: spec/requirements/REQ-001.md
+  code_files:
+    api: qa_framework/tests/generated/test_spec_api.py

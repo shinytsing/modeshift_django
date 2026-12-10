@@ -1,0 +1,60 @@
+name: qa-framework
+
+# 只跑接口测试框架，不动项目原有的其它流水线。
+on:
+  pull_request:
+    paths:
+      - "apps/**"
+      - "config/**"
+      - "urls.py"
+      - "views.py"
+      - "qa_framework/**"
+  workflow_dispatch:
+
+jobs:
+  api-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: qa_framework
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            qa_framework/requirements-test.txt
+
+      # 只装测试必需的部分：业务依赖里 easyocr / grpc 这类重包在 CI 上装不动，
+      # 而接口测试只需要 Django + DRF + 能 import 到模型。
+      - name: Install test deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install "Django==4.2.18" "djangorestframework==3.14.0" \
+                      "django-allauth==0.57.0" "django-cors-headers==4.3.1" \
+                      "django-environ==0.11.2" "python-dotenv==1.0.0" \
+                      "django-crispy-forms==2.1" "crispy-bootstrap5==0.7" \
+                      "django-filter==23.3" "channels==4.0.0" \
+                      "django-redis==5.4.0" "celery==5.3.4" "redis==5.0.1"
+          pip install -r qa_framework/requirements-test.txt \
+                      --no-deps 2>/dev/null || pip install pytest pytest-django pytest-cov \
+                      jsonschema factory-boy
+
+      - name: Run API contract tests
+        env:
+          PYTHON: python
+        run: ./run.sh --cov
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-reports
+          path: qa_framework/reports/
+          if-no-files-found: warn

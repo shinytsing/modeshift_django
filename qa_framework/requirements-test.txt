@@ -1,0 +1,11 @@
+# 测试框架自身依赖（与被测项目 requirements.txt 分开维护）
+# 安装：<项目 venv>/bin/pip install -r qa_framework/requirements-test.txt
+-r ../requirements.txt
+
+pytest==8.3.5
+pytest-django==4.11.1
+pytest-cov==5.0.0
+pytest-xdist==3.6.1
+jsonschema==4.23.0
+factory-boy==3.3.1
+responses==0.25.3

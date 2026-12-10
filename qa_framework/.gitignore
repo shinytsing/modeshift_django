@@ -1,0 +1,11 @@
+# 运行产物，不要提交
+reports/
+cookies/
+.pytest_cache/
+.ruff_cache/
+*.pyc
+__pycache__/
+
+# 覆盖率
+.coverage
+coverage.xml

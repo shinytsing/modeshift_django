@@ -1,0 +1,15 @@
+{
+  "_comment": "测试 Agent 的 MCP 配置。复制到 ~/.workbuddy-ai/mcp.json 的 mcpServers 节点下，或在 IDE 的 MCP 设置里添加。写完后需要点「信任」才会生效。",
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": [
+        "@playwright/mcp@latest",
+        "--browser",
+        "chrome",
+        "--headless"
+      ],
+      "_note": "显式指定 --browser chrome：Playwright 自带 Chromium 在 macOS 27 上启动即崩（exit 133），必须走系统 Chrome。"
+    }
+  }
+}
