@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>%%DOC_TITLE%%</title>
+<style>
+:root{
+  --bg:#f4f6fb; --bg2:#eef1f8; --panel:#ffffff; --panel2:#fafbfe;
+  --ink:#161a2b; --ink2:#475069; --mute:#7c87a3; --line:#e5e9f3;
+  --brand:#5b5bd6; --brand2:#8b5cf6; --accent:#06b6d4;
+  --ok:#16a34a; --ok-bg:#e9f8ef; --bad:#dc2626; --bad-bg:#fdecec;
+  --warn:#d97706; --warn-bg:#fff5e4; --skip:#64748b; --skip-bg:#eef1f6;
+  --info:#2563eb; --info-bg:#eaf1ff;
+  --shadow:0 1px 2px rgba(22,26,43,.04),0 8px 28px rgba(22,26,43,.06);
+  --shadow-lg:0 18px 55px rgba(22,26,43,.14);
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+}
+html[data-theme="dark"]{
+  --bg:#0d1018; --bg2:#111521; --panel:#171c29; --panel2:#1c2231;
+  --ink:#eef1f8; --ink2:#aab4cc; --mute:#7e8aa6; --line:#283044;
+  --brand:#8b8bf5; --brand2:#a78bfa; --accent:#22d3ee;
+  --ok:#4ade80; --ok-bg:#14301f; --bad:#f87171; --bad-bg:#361b1d;
+  --warn:#fbbf24; --warn-bg:#352911; --skip:#94a3b8; --skip-bg:#222a3a;
+  --info:#7aa7ff; --info-bg:#1b2942;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 28px rgba(0,0,0,.28);
+  --shadow-lg:0 18px 55px rgba(0,0,0,.5);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:14px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased}
+a{color:var(--brand);text-decoration:none}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:1280px;margin:0 auto;padding:0 24px 72px}
+
+/* ---------- top bar ---------- */
+.topbar{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 86%,transparent);
+  backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+.topbar-in{max-width:1280px;margin:0 auto;padding:11px 24px;display:flex;align-items:center;gap:14px}
+.logo{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:#fff;font-weight:800;
+  background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 5px 14px rgba(91,91,214,.35)}
+.brand-txt{font-weight:700;letter-spacing:-.02em;font-size:15px}
+.brand-sub{color:var(--mute);font-size:12px;margin-left:2px}
+.topbar .spacer{flex:1}
+.theme-btn{border:1px solid var(--line);background:var(--panel);color:var(--ink2);
+  border-radius:9px;padding:6px 12px;font-size:12px;display:flex;align-items:center;gap:6px}
+.theme-btn:hover{border-color:var(--brand);color:var(--brand)}
+.gen-time{font-size:11px;color:var(--mute);font-family:var(--mono)}
+
+/* ---------- hero ---------- */
+.hero{position:relative;overflow:hidden;border-radius:20px;margin:26px 0 22px;padding:32px 36px;
+  color:#fff;background:linear-gradient(120deg,#4f46e5 0%,#7c3aed 48%,#0ea5b7 100%);
+  box-shadow:0 20px 50px rgba(79,70,229,.24)}
+.hero:after{content:"";position:absolute;width:420px;height:420px;right:-90px;top:-190px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,255,255,.22),transparent 68%)}
+.hero:before{content:"";position:absolute;width:300px;height:300px;right:150px;bottom:-220px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,255,255,.13),transparent 70%)}
+.hero>*{position:relative;z-index:1}
+.hero .eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;opacity:.82;font-weight:700}
+.hero h1{font-size:29px;margin:8px 0 8px;letter-spacing:-.03em;font-weight:750}
+.hero p{margin:0;opacity:.9;font-size:13px;max-width:820px;line-height:1.75}
+.hero-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.hero-chip{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.24);
+  border-radius:99px;padding:4px 12px;font-size:11.5px;backdrop-filter:blur(4px)}
+
+/* ---------- kpi ---------- */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:12px;margin-bottom:20px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:16px 18px;
+  box-shadow:var(--shadow);position:relative;overflow:hidden}
+.kpi:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--brand);opacity:.8}
+.kpi.k-ok:before{background:var(--ok)} .kpi.k-bad:before{background:var(--bad)}
+.kpi.k-warn:before{background:var(--warn)} .kpi.k-skip:before{background:var(--skip)}
+.kpi .n{font-size:27px;font-weight:750;letter-spacing:-.035em;line-height:1.2;font-variant-numeric:tabular-nums}
+.kpi .l{color:var(--mute);font-size:11.5px;margin-top:3px}
+.kpi .hint{color:var(--mute);font-size:10.5px;margin-top:6px;font-family:var(--mono)}
+
+/* ---------- tabs ---------- */
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:26px 0 18px}
+.tab{border:0;background:transparent;color:var(--ink2);padding:10px 16px;font-size:13px;font-weight:600;
+  border-bottom:2px solid transparent;border-radius:8px 8px 0 0}
+.tab:hover{color:var(--brand);background:var(--panel2)}
+.tab.active{color:var(--brand);border-bottom-color:var(--brand)}
+.tab .cnt{display:inline-block;margin-left:6px;font-size:10px;background:var(--info-bg);color:var(--info);
+  border-radius:99px;padding:1px 7px;font-family:var(--mono)}
+.panel{display:none;animation:fade .22s ease}
+.panel.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+
+/* ---------- generic blocks ---------- */
+.sec-title{font-size:15px;font-weight:700;margin:24px 0 12px;display:flex;align-items:center;gap:8px}
+.sec-title:before{content:"";width:3px;height:15px;border-radius:2px;background:var(--brand)}
+.sec-note{color:var(--mute);font-size:12px;margin:-4px 0 14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px}
+.pad{padding:18px 20px}
+.mono{font-family:var(--mono);font-size:11.5px}
+.dim{color:var(--mute)}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl th{text-align:left;font-weight:650;color:var(--mute);font-size:11px;letter-spacing:.03em;
+  padding:9px 12px;background:var(--panel2);border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tbody tr:hover{background:var(--panel2)}
+
+/* ---------- suite overview ---------- */
+.suite-card{padding:20px;display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.ring{--p:0;width:104px;height:104px;border-radius:50%;flex:0 0 auto;position:relative;
+  background:conic-gradient(var(--ok) calc(var(--p)*1%),var(--bg2) 0)}
+.ring:after{content:"";position:absolute;inset:11px;border-radius:50%;background:var(--panel)}
+.ring .rv{position:absolute;inset:0;display:grid;place-items:center;z-index:1;
+  font-size:21px;font-weight:750;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.suite-info{flex:1;min-width:210px}
+.suite-info h3{margin:0 0 4px;font-size:16px;letter-spacing:-.01em}
+.suite-info .batch{font-size:11px;color:var(--mute);font-family:var(--mono);line-height:1.7}
+.statusbar{display:flex;height:9px;border-radius:99px;overflow:hidden;background:var(--bg2);margin:12px 0 8px}
+.statusbar i{display:block;height:100%}
+.statusbar .s-ok{background:var(--ok)} .statusbar .s-bad{background:var(--bad)}
+.statusbar .s-xfail{background:var(--warn)} .statusbar .s-skipped{background:var(--skip)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;color:var(--ink2)}
+.legend b{font-variant-numeric:tabular-nums}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+
+/* ---------- module bars ---------- */
+.mrow{display:grid;grid-template-columns:190px 1fr 62px;gap:10px;align-items:center;margin:7px 0;font-size:12px}
+.mrow .mname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink2)}
+.mbar{height:8px;border-radius:99px;background:var(--bg2);overflow:hidden;display:flex}
+.mbar i{height:100%;display:block}
+.mrow .mval{text-align:right;color:var(--mute);font-family:var(--mono);font-size:11px}
+
+/* ---------- toolbar ---------- */
+.toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.search{flex:1;min-width:210px;position:relative}
+.search input{width:100%;padding:9px 12px 9px 34px;border:1px solid var(--line);border-radius:10px;
+  background:var(--panel);color:var(--ink);font-size:12.5px;outline:none}
+.search input:focus{border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 14%,transparent)}
+.search:before{content:"⌕";position:absolute;left:11px;top:6px;color:var(--mute);font-size:17px}
+.chip{border:1px solid var(--line);background:var(--panel);color:var(--ink2);border-radius:99px;
+  padding:6px 13px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.chip:hover{border-color:var(--brand)}
+.chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.sel{border:1px solid var(--line);background:var(--panel);color:var(--ink2);border-radius:9px;
+  padding:8px 10px;font-size:12px;outline:none}
+.toolbar .count{font-size:11.5px;color:var(--mute);font-family:var(--mono)}
+
+/* ---------- case card ---------- */
+.case{background:var(--panel);border:1px solid var(--line);border-radius:13px;margin-bottom:9px;
+  box-shadow:var(--shadow);overflow:hidden}
+.case-head{display:flex;align-items:center;gap:11px;padding:12px 15px;cursor:pointer;user-select:none}
+.case-head:hover{background:var(--panel2)}
+.case-chev{color:var(--mute);font-size:11px;transition:transform .2s;width:12px;flex:0 0 auto}
+.case.open .case-chev{transform:rotate(90deg)}
+.case-title{flex:1;min-width:0;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.case-id{font-family:var(--mono);font-size:10.5px;color:var(--mute);white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:99px;
+  font-size:10.5px;font-weight:700;white-space:nowrap}
+.p-passed{color:var(--ok);background:var(--ok-bg)} .p-failed,.p-error{color:var(--bad);background:var(--bad-bg)}
+.p-xfail{color:var(--warn);background:var(--warn-bg)} .p-skipped{color:var(--skip);background:var(--skip-bg)}
+.tag{display:inline-block;padding:1px 7px;border-radius:5px;background:var(--info-bg);color:var(--info);
+  font:600 10px/18px var(--mono);margin:0 4px 3px 0}
+.tag.gray{background:var(--skip-bg);color:var(--skip)}
+.tag.p0{background:var(--bad-bg);color:var(--bad)} .tag.p1{background:var(--warn-bg);color:var(--warn)}
+.tag.p2{background:var(--skip-bg);color:var(--skip)}
+.dur{font-family:var(--mono);font-size:11px;color:var(--mute);white-space:nowrap;min-width:52px;text-align:right}
+.case-body{display:none;border-top:1px solid var(--line);padding:16px 18px 20px;background:var(--panel2)}
+.case.open .case-body{display:block}
+.blk{margin-bottom:16px}
+.blk:last-child{margin-bottom:0}
+.blk h4{margin:0 0 7px;font-size:11px;font-weight:700;color:var(--mute);letter-spacing:.07em;text-transform:uppercase}
+.blk p{margin:0 0 6px;font-size:12.5px;color:var(--ink2)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.kv .item{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 11px}
+.kv .k{font-size:10px;color:var(--mute);letter-spacing:.04em;text-transform:uppercase}
+.kv .v{font-size:12px;margin-top:2px;word-break:break-all}
+ol.steps,ul.asserts{margin:0;padding-left:20px;font-size:12.5px;color:var(--ink2)}
+ol.steps li,ul.asserts li{margin:3px 0}
+ul.asserts li:before{content:"✓ ";color:var(--ok);font-weight:700}
+pre{background:#111827;color:#dbe4f5;border:1px solid #26324a;border-radius:10px;padding:12px 14px;
+  font:11.5px/1.6 var(--mono);overflow:auto;max-height:300px;white-space:pre-wrap;word-break:break-word;margin:0}
+html[data-theme="light"] pre{background:#f7f9fd;color:#2b3550;border-color:var(--line)}
+pre.err{background:#2a1416;color:#ffd9d9;border-color:#5b262a}
+html[data-theme="light"] pre.err{background:#fff3f3;color:#8a1c1c;border-color:#f3c9c9}
+details.src{margin-top:4px}
+details.src summary{cursor:pointer;font-size:11.5px;color:var(--brand);font-weight:600}
+.evi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.evi-img{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel);cursor:zoom-in}
+.evi-img img{width:100%;height:118px;object-fit:cover;object-position:top;display:block;background:var(--bg2)}
+.evi-img .cap{font-size:10.5px;color:var(--mute);padding:6px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.evi-txt{border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+.evi-txt .cap{font-size:10.5px;font-weight:650;color:var(--ink2);padding:7px 10px;border-bottom:1px solid var(--line);
+  background:var(--panel2);display:flex;justify-content:space-between}
+.evi-txt pre{border:0;border-radius:0;max-height:170px;background:transparent;color:var(--ink2)}
+html[data-theme="dark"] .evi-txt pre{background:transparent;color:#c3cde2}
+.step-line{display:flex;align-items:center;gap:8px;font-size:12px;padding:4px 0;color:var(--ink2)}
+.step-line .sd{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:0 0 auto}
+.step-line .sd.s-failed{background:var(--bad)}
+.empty{padding:34px;text-align:center;color:var(--mute);font-size:13px}
+
+/* ---------- gallery / lightbox ---------- */
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.gallery .evi-img img{height:160px}
+#lightbox{position:fixed;inset:0;z-index:100;background:rgba(8,10,18,.9);display:none;
+  align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:24px}
+#lightbox.on{display:flex}
+#lightbox img{max-width:94vw;max-height:82vh;border-radius:10px;box-shadow:0 20px 70px rgba(0,0,0,.6)}
+#lightbox .lbcap{color:#cbd5e1;font-size:12px;font-family:var(--mono)}
+#lightbox .lbclose{position:absolute;top:18px;right:24px;background:rgba(255,255,255,.14);border:0;
+  color:#fff;border-radius:9px;padding:7px 14px;font-size:13px}
+
+/* ---------- risk / notes ---------- */
+.risk{border-left:3px solid var(--warn);background:var(--warn-bg);border-radius:0 10px 10px 0;
+  padding:10px 14px;margin-bottom:8px;font-size:12.5px}
+.risk.bad{border-left-color:var(--bad);background:var(--bad-bg)}
+.risk b{font-family:var(--mono);font-size:11px}
+.note-box{background:var(--info-bg);border:1px solid var(--line);border-radius:12px;padding:13px 16px;
+  font-size:12.5px;color:var(--ink2);line-height:1.75}
+.foot{margin-top:34px;padding-top:18px;border-top:1px solid var(--line);color:var(--mute);font-size:11.5px;
+  display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media(max-width:720px){
+  .wrap{padding:0 14px 48px}.hero{padding:24px 20px}.hero h1{font-size:23px}
+  .mrow{grid-template-columns:120px 1fr 52px}.case-id{display:none}
+  .suite-card{gap:14px}.topbar .gen-time{display:none}
+}
+@media print{.topbar,.toolbar,.tabs{display:none}.panel{display:block!important}.case-body{display:block!important}}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="topbar-in">
+  <div class="logo">Q</div>
+  <div><span class="brand-txt" id="brandName">质量报告</span><span class="brand-sub" id="brandSub"></span></div>
+  <div class="spacer"></div>
+  <span class="gen-time" id="genTime"></span>
+  <button class="theme-btn" id="themeBtn" title="切换明暗主题">◐ <span>主题</span></button>
+</div></div>
+
+<div class="wrap">
+  <div class="hero">
+    <div class="eyebrow" id="eyebrow">TEST EXECUTION REPORT</div>
+    <h1 id="heroTitle"></h1>
+    <p id="heroSub"></p>
+    <div class="hero-meta" id="heroMeta"></div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="tabs" id="tabs"></div>
+  <div id="panels"></div>
+
+  <div class="foot">
+    <span id="footLeft"></span>
+    <span>自包含报告 · 无外部依赖 · 数据来自 JUnit / Allure / 需求规格 / 源码</span>
+  </div>
+</div>
+
+<div id="lightbox"><button class="lbclose" id="lbClose">关闭 ✕</button><img id="lbImg" alt=""><div class="lbcap" id="lbCap"></div></div>
+
+<script id="__DATA__" type="application/json">%%DATA_JSON%%</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById('__DATA__').textContent);
+const $ = (s,r=document)=>r.querySelector(s);
+const $$ = (s,r=document)=>Array.from(r.querySelectorAll(s));
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtT = s => s==null?'—':(s<1?(s*1000).toFixed(0)+'ms':s.toFixed(2)+'s');
+const fmtClock = s => s==null?'—':(s<60?s.toFixed(1)+'s':Math.floor(s/60)+'m '+(s%60).toFixed(0)+'s');
+const ST = {passed:{l:'通过',c:'p-passed',v:'--ok'},failed:{l:'失败',c:'p-failed',v:'--bad'},
+  error:{l:'中断',c:'p-error',v:'--bad'},xfail:{l:'预期失败',c:'p-xfail',v:'--warn'},
+  skipped:{l:'跳过',c:'p-skipped',v:'--skip'}};
+const pill = s => {const x=ST[s]||ST.skipped;return '<span class="pill '+x.c+'">'+x.l+'</span>'};
+const allCases = () => D.suites.flatMap(s=>s.cases.map(c=>({...c,_suite:s.name,_kind:s.kind})));
+
+/* ---------- theme ---------- */
+(function(){
+  const saved = localStorage.getItem('qa-report-theme');
+  if(saved) document.documentElement.dataset.theme=saved;
+  else if(window.matchMedia && matchMedia('(prefers-color-scheme:dark)').matches) document.documentElement.dataset.theme='dark';
+  $('#themeBtn').onclick=()=>{
+    const n=document.documentElement.dataset.theme==='dark'?'light':'dark';
+    document.documentElement.dataset.theme=n;localStorage.setItem('qa-report-theme',n);
+  };
+})();
+
+/* ---------- header ---------- */
+$('#brandName').textContent=D.project||'质量报告';
+$('#brandSub').textContent=' · '+(D.title||'测试执行报告');
+$('#genTime').textContent='生成于 '+(D.generated_at||'');
+document.title=(D.doc_title||D.title||'测试报告');
+$('#eyebrow').textContent=D.eyebrow||'TEST EXECUTION REPORT';
+$('#heroTitle').textContent=D.title||'测试执行报告';
+$('#heroSub').textContent=D.subtitle||'';
+$('#heroMeta').innerHTML=(D.hero_chips||[]).map(c=>'<span class="hero-chip">'+esc(c)+'</span>').join('');
+$('#footLeft').textContent='报告模板：'+(D.template||'qa-html-report')+' · 生成时间 '+(D.generated_at||'');
+
+/* ---------- totals ---------- */
+const T={total:0,passed:0,failed:0,error:0,xfail:0,skipped:0,time:0};
+allCases().forEach(c=>{T.total++;T[c.status]=(T[c.status]||0)+1;T.time+=(c.time||0)});
+const rate=T.total?((T.passed/T.total)*100):0;
+const kpi=(n,l,hint,cls)=>'<div class="kpi '+(cls||'')+'"><div class="n">'+n+'</div><div class="l">'+l+'</div>'+(hint?'<div class="hint">'+esc(hint)+'</div>':'')+'</div>';
+$('#kpis').innerHTML=[
+  kpi(rate.toFixed(1)+'%','整体通过率',T.passed+' / '+T.total+' 条',''),
+  kpi(T.total,'用例总数',D.suites.length+' 个测试集',''),
+  kpi(T.passed,'通过','', 'k-ok'),
+  kpi(T.failed+T.error,'失败 / 中断','', 'k-bad'),
+  kpi(T.xfail,'预期失败 (xfail)','已登记缺陷','k-warn'),
+  kpi(T.skipped,'跳过','','k-skip'),
+  kpi(fmtClock(T.time),'用例累计耗时','',''),
+  kpi(D.ac_coverage?(D.ac_coverage.covered+'/'+D.ac_coverage.total):'—','验收标准覆盖',
+      D.ac_coverage&&D.ac_coverage.total?(D.ac_coverage.covered/D.ac_coverage.total*100).toFixed(0)+'% 已关联规格':'未关联规格','')
+].join('');
+
+/* ---------- tabs ---------- */
+const tabDefs=[{id:'overview',label:'总览',cnt:''},
+  ...D.suites.map(s=>({id:'suite-'+s.id,label:s.name,cnt:s.cases.length})),
+  {id:'evidence',label:'证据',cnt:allCases().reduce((a,c)=>a+(c.evidence?.images?.length||0),0)},
+  {id:'env',label:'环境与来源',cnt:''}];
+$('#tabs').innerHTML=tabDefs.map((t,i)=>'<button class="tab'+(i===0?' active':'')+'" data-t="'+t.id+'">'+esc(t.label)+(t.cnt!==''?'<span class="cnt">'+t.cnt+'</span>':'')+'</button>').join('');
+$('#tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;
+  $$('.tab').forEach(x=>x.classList.toggle('active',x===b));
+  $$('.panel').forEach(p=>p.classList.toggle('active',p.id===b.dataset.t));};
+
+/* ---------- panels skeleton ---------- */
+$('#panels').innerHTML=tabDefs.map((t,i)=>'<div class="panel'+(i===0?' active':'')+'" id="'+t.id+'"></div>').join('');
+
+/* ---------- helpers ---------- */
+function statusBar(cases){
+  const c={passed:0,failed:0,error:0,xfail:0,skipped:0};
+  cases.forEach(x=>c[x.status]=(c[x.status]||0)+1);
+  const n=cases.length||1;
+  return '<div class="statusbar">'+['passed','failed','error','xfail','skipped'].map(k=>
+    c[k]?'<i class="s-'+(k==='error'?'bad':k)+'" style="width:'+(c[k]/n*100)+'%" title="'+ST[k].l+' '+c[k]+'"></i>':'').join('')+'</div>'+
+    '<div class="legend">'+['passed','failed','error','xfail','skipped'].filter(k=>c[k]).map(k=>
+      '<span><i class="dot" style="background:var('+ST[k].v+')"></i>'+ST[k].l+' <b>'+c[k]+'</b></span>').join('')+'</div>';
+}
+function moduleBars(cases){
+  const m={};cases.forEach(c=>{const k=c.module||'其他';(m[k]=m[k]||{t:0,p:0,f:0});m[k].t++;if(c.status==='passed')m[k].p++;else if(['failed','error'].includes(c.status))m[k].f++;});
+  const max=Math.max(1,...Object.values(m).map(x=>x.t));
+  return Object.entries(m).sort((a,b)=>b[1].t-a[1].t).map(([k,v])=>
+    '<div class="mrow"><div class="mname" title="'+esc(k)+'">'+esc(k)+'</div>'+
+    '<div class="mbar" style="width:100%"><i style="width:'+(v.p/v.t*100)+'%;background:var(--ok)"></i>'+
+    '<i style="width:'+(v.f/v.t*100)+'%;background:var(--bad)"></i>'+
+    '<i style="width:'+((v.t-v.p-v.f)/v.t*100)+'%;background:var(--warn)"></i></div>'+
+    '<div class="mval">'+v.t+' 条</div></div>').join('');
+}
+function caseCard(c,idx){
+  const tags=(c.spec?.acceptance||[]).map(a=>'<span class="tag">'+esc(a)+'</span>').join('');
+  const pr=c.spec?.priority||'';
+  const prCls=pr==='P0'?'p0':pr==='P1'?'p1':pr==='P2'?'p2':'gray';
+  const head='<div class="case-head" data-i="'+idx+'">'+
+    '<span class="case-chev">▶</span>'+pill(c.status)+
+    '<span class="case-title" title="'+esc(c.name)+'">'+esc(c.display||c.name)+'</span>'+
+    (pr?'<span class="tag '+prCls+'">'+esc(pr)+'</span>':'')+
+    (tags?'<span>'+tags+'</span>':'')+
+    '<span class="tag gray">'+esc(c._kind?c._kind.toUpperCase():'CASE')+'</span>'+
+    '<span class="dur">'+fmtT(c.time)+'</span></div>';
+
+  const blocks=[];
+  const kv=[];
+  if(c.file)kv.push(['源文件',esc(c.file)+(c.lineno?' : '+c.lineno:'')]);
+  if(c.classname)kv.push(['测试类 / 模块',esc(c.classname)]);
+  if(c.req_id)kv.push(['需求用例',esc(c.req_id)]);
+  if(c.spec?.page)kv.push(['页面 / 路径',esc(c.spec.page)]);
+  if(c.spec?.source)kv.push(['用例来源',esc(c.spec.source)]);
+  if(c.spec?.request)kv.push(['请求',esc(c.spec.request.method||'')+' '+esc(c.spec.request.path||'')]);
+  if(c.markers?.length)kv.push(['标记',c.markers.map(m=>'<span class="tag gray">'+esc(m)+'</span>').join('')]);
+  if(kv.length)blocks.push('<div class="blk"><h4>基本信息</h4><div class="kv">'+kv.map(([k,v])=>'<div class="item"><div class="k">'+k+'</div><div class="v">'+v+'</div></div>').join('')+'</div></div>');
+
+  const desc=[c.doc,c.spec?.title].filter(Boolean);
+  if(desc.length)blocks.push('<div class="blk"><h4>用例说明</h4>'+desc.map(x=>'<p>'+esc(x)+'</p>').join('')+'</div>');
+
+  const steps=c.spec?.steps?.length?c.spec.steps:(c.allure?.steps||[]).map(s=>s.name);
+  if(steps?.length)blocks.push('<div class="blk"><h4>测试步骤</h4><ol class="steps">'+steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol></div>');
+  if(c.spec?.assertions?.length)blocks.push('<div class="blk"><h4>断言点</h4><ul class="asserts">'+c.spec.assertions.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ul></div>');
+  if(c.spec?.expected)blocks.push('<div class="blk"><h4>期望结果</h4><pre>'+esc(JSON.stringify(c.spec.expected,null,2))+'</pre></div>');
+
+  const imgs=c.evidence?.images||[],txts=c.evidence?.texts||[];
+  if(imgs.length||txts.length){
+    let h='<div class="blk"><h4>执行证据</h4>';
+    if(imgs.length)h+='<div class="evi-grid">'+imgs.map(im=>'<div class="evi-img" data-src="'+esc(im.src)+'" data-cap="'+esc(im.name)+'"><img src="'+esc(im.src)+'" alt="'+esc(im.name)+'"><div class="cap">'+esc(im.name)+'</div></div>').join('')+'</div>';
+    if(txts.length)h+='<div style="margin-top:10px;display:grid;gap:9px">'+txts.map(t=>'<div class="evi-txt"><div class="cap"><span>'+esc(t.name)+'</span><span class="dim mono">'+esc(t.type||'text')+'</span></div><pre>'+esc(t.content)+'</pre></div>').join('')+'</div>';
+    blocks.push(h+'</div>');
+  }
+  const failMsg=c.message||c.allure?.status_message||'';
+  const failTrace=c.trace||c.allure?.trace||'';
+  if(failMsg||failTrace){
+    let h='<div class="blk"><h4>'+(c.status==='xfail'?'预期失败原因 / 缺陷证据':'失败详情')+'</h4>';
+    if(failMsg)h+='<p>'+esc(failMsg).replace(/\n/g,'<br>')+'</p>';
+    if(failTrace)h+='<pre class="err">'+esc(failTrace)+'</pre>';
+    blocks.push(h+'</div>');
+  }
+  if(c.source)blocks.push('<div class="blk"><details class="src"><summary>查看用例源码</summary><pre style="margin-top:8px">'+esc(c.source)+'</pre></details></div>');
+  return '<div class="case" data-status="'+c.status+'" data-kind="'+esc(c._kind||'')+'" data-module="'+esc(c.module||'')+'" data-text="'+esc((c.display||'')+' '+(c.name||'')+' '+(c.spec?.title||'')+' '+(c.doc||'')+' '+(c.classname||'')).toLowerCase()+'">'+head+'<div class="case-body">'+blocks.join('')+'</div></div>';
+}
+
+/* ---------- overview ---------- */
+(function(){
+  let h='<div class="sec-title">测试集概览</div><div class="sec-note">每个测试集的数据批次、通过率与状态分布；环形图显示「通过 / 总数」。</div><div class="grid2">';
+  D.suites.forEach(s=>{
+    const c=s.cases,ok=c.filter(x=>x.status==='passed').length,r=c.length?ok/c.length*100:0;
+    h+='<div class="card suite-card"><div class="ring" style="--p:'+r.toFixed(1)+'"><div class="rv">'+r.toFixed(0)+'%</div></div>'+
+      '<div class="suite-info"><h3>'+esc(s.name)+'</h3><div class="batch">批次 '+esc(s.timestamp||'—')+' · '+esc(s.hostname||'—')+
+      '<br>来源 '+esc(s.junit||'—')+' · '+c.length+' 条 · 累计 '+fmtClock(s.duration||0)+'</div>'+
+      statusBar(c)+'</div></div>';
+  });
+  h+='</div>';
+
+  const byMod={};allCases().forEach(c=>{const k=c._kind.toUpperCase()+' · '+(c.module||'其他');(byMod[k]=byMod[k]||[]).push(c)});
+  h+='<div class="grid2" style="margin-top:14px"><div class="card pad"><div class="sec-title" style="margin-top:0">模块用例分布</div>'+
+     moduleBars(allCases())+'</div>';
+  const slow=allCases().slice().sort((a,b)=>(b.time||0)-(a.time||0)).slice(0,6);
+  h+='<div class="card pad"><div class="sec-title" style="margin-top:0">耗时最长用例 Top 6</div><table class="tbl"><thead><tr><th>用例</th><th>测试集</th><th>耗时</th></tr></thead><tbody>'+
+     slow.map(c=>'<tr><td>'+esc(c.display||c.name)+'</td><td class="dim">'+esc(c._suite)+'</td><td class="mono">'+fmtT(c.time)+'</td></tr>').join('')+'</tbody></table></div></div>';
+
+  const risks=allCases().filter(c=>['failed','error','xfail'].includes(c.status));
+  const riskHtml=c=>'<div class="risk'+(['failed','error'].includes(c.status)?' bad':'')+'"><b>'+esc(c.name)+'</b> · '+pill(c.status)+
+    '<div style="margin-top:4px">'+esc((c.message||c.spec?.title||'').slice(0,240))+'</div></div>';
+  h+='<div class="sec-title">风险与已登记缺陷 <span class="dim" style="font-weight:400;font-size:12px">（'+risks.length+' 条，默认展示前 6 条）</span></div>';
+  if(!risks.length)h+='<div class="note-box">本次数据无失败、中断或预期失败用例。</div>';
+  else{
+    h+=risks.slice(0,6).map(riskHtml).join('');
+    if(risks.length>6){
+      h+='<div id="moreRisks" style="display:none">'+risks.slice(6).map(riskHtml).join('')+'</div>'+
+        '<button class="chip" id="riskToggle" style="margin-top:6px">展开其余 '+(risks.length-6)+' 条 ▾</button>';
+    }
+  }
+
+  if(D.notes?.length)h+='<div class="sec-title">数据说明</div>'+D.notes.map(n=>'<div class="note-box" style="margin-bottom:8px">'+esc(n)+'</div>').join('');
+  $('#overview').innerHTML=h;
+  const rt=$('#riskToggle');
+  if(rt)rt.onclick=()=>{const box=$('#moreRisks'),open=box.style.display!=='none';
+    box.style.display=open?'none':'block';rt.textContent=open?'展开其余 '+(risks.length-6)+' 条 ▾':'收起 ▲'};
+})();
+
+/* ---------- suite panels ---------- */
+D.suites.forEach(s=>{
+  const el=document.getElementById('suite-'+s.id);
+  let h='<div class="card pad" style="margin-bottom:14px"><div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap">'+
+    '<div class="ring" style="--p:'+(s.cases.length?s.cases.filter(c=>c.status==='passed').length/s.cases.length*100:0).toFixed(1)+'"><div class="rv">'+s.cases.length+'</div></div>'+
+    '<div style="flex:1;min-width:220px"><div style="font-size:15px;font-weight:700">'+esc(s.name)+'</div>'+
+    '<div class="batch mono dim" style="font-size:11px;margin:4px 0 10px">'+esc(s.timestamp||'')+' · '+esc(s.junit||'')+'</div>'+
+    statusBar(s.cases)+'</div></div></div>';
+  h+='<div class="toolbar" data-for="'+s.id+'">'+
+    '<div class="search"><input type="search" placeholder="搜索用例名称 / ID / 说明 / 模块…" data-role="q"></div>'+
+    '<button class="chip on" data-f="all">全部 '+s.cases.length+'</button>'+
+    '<button class="chip" data-f="passed">通过</button><button class="chip" data-f="failed">失败</button>'+
+    '<button class="chip" data-f="xfail">预期失败</button><button class="chip" data-f="skipped">跳过</button>'+
+    '<select class="sel" data-role="mod"><option value="">全部模块</option>'+
+    [...new Set(s.cases.map(c=>c.module||'其他'))].sort().map(m=>'<option value="'+esc(m)+'">'+esc(m)+'</option>').join('')+'</select>'+
+    '<button class="chip" data-role="expand">展开全部</button>'+
+    '<span class="count" data-role="count"></span></div><div data-role="list">'+
+    s.cases.map((c,i)=>caseCard({...c,_suite:s.name,_kind:s.kind},s.id+'-'+i)).join('')+'</div>';
+  el.innerHTML=h;
+
+  const tb=$('.toolbar',el),list=$('[data-role=list]',el);
+  function apply(){
+    const q=$('[data-role=q]',tb).value.trim().toLowerCase();
+    const f=$('.chip.on',tb).dataset.f, mod=$('[data-role=mod]',tb).value;
+    let n=0;$$('.case',list).forEach(el2=>{
+      const ok=(f==='all'||(f==='failed'?['failed','error'].includes(el2.dataset.status):el2.dataset.status===f))&&
+        (!mod||el2.dataset.module===mod)&&(!q||el2.dataset.text.includes(q));
+      el2.style.display=ok?'':'none';if(ok)n++;
+    });
+    $('[data-role=count]',tb).textContent='显示 '+n+' / '+s.cases.length;
+  }
+  tb.addEventListener('input',apply);
+  tb.addEventListener('change',apply);
+  tb.addEventListener('click',e=>{
+    const chip=e.target.closest('.chip[data-f]');
+    if(chip){$$('.chip[data-f]',tb).forEach(x=>x.classList.toggle('on',x===chip));apply();return}
+    if(e.target.closest('[data-role=expand]')){
+      const anyClosed=$$('.case',list).some(x=>!x.classList.contains('open'));
+      $$('.case',list).forEach(x=>x.classList.toggle('open',anyClosed));
+      e.target.closest('[data-role=expand]').textContent=anyClosed?'收起全部':'展开全部';
+    }
+  });
+  list.addEventListener('click',e=>{
+    const img=e.target.closest('.evi-img');
+    if(img){openLightbox(img.dataset.src,img.dataset.cap);return}
+    const head=e.target.closest('.case-head');
+    if(head)head.parentElement.classList.toggle('open');
+  });
+  apply();
+});
+
+/* ---------- evidence ---------- */
+(function(){
+  const imgs=[];allCases().forEach(c=>(c.evidence?.images||[]).forEach(im=>imgs.push({...im,case:c.display||c.name,suite:c._suite})));
+  let h='<div class="sec-title">截图证据 <span class="dim" style="font-weight:400;font-size:12px">（'+imgs.length+' 张）</span></div>';
+  h+=imgs.length?'<div class="gallery">'+imgs.map(im=>'<div class="evi-img" data-src="'+esc(im.src)+'" data-cap="'+esc(im.case)+' · '+esc(im.name)+'"><img src="'+esc(im.src)+'" alt="'+esc(im.name)+'"><div class="cap">'+esc(im.case)+' · '+esc(im.name)+'</div></div>').join('')+'</div>':'<div class="empty">该批次没有截图附件。</div>';
+  const ev=allCases().filter(c=>(c.evidence?.texts||[]).length);
+  h+='<div class="sec-title">文本 / 接口证据</div>';
+  h+=ev.length?'<div class="card pad"><table class="tbl"><thead><tr><th>用例</th><th>附件</th><th>摘要</th></tr></thead><tbody>'+
+    ev.flatMap(c=>c.evidence.texts.map(t=>'<tr><td>'+esc(c.display||c.name)+'</td><td class="mono">'+esc(t.name)+'</td><td class="dim">'+esc(String(t.content).replace(/\s+/g,' ').slice(0,150))+'</td></tr>')).join('')+'</tbody></table></div>':'<div class="empty">该批次没有文本附件。</div>';
+  $('#evidence').innerHTML=h;
+  $('#evidence').addEventListener('click',e=>{const im=e.target.closest('.evi-img');if(im)openLightbox(im.dataset.src,im.dataset.cap)});
+})();
+
+/* ---------- environment ---------- */
+(function(){
+  let h='<div class="sec-title">数据批次与来源</div><div class="card pad"><table class="tbl"><thead><tr><th>测试集</th><th>类型</th><th>JUnit 文件</th><th>批次时间</th><th>主机</th><th>用例数</th><th>耗时</th></tr></thead><tbody>'+
+    D.suites.map(s=>'<tr><td><b>'+esc(s.name)+'</b></td><td>'+esc(s.kind.toUpperCase())+'</td><td class="mono">'+esc(s.junit||'—')+'</td><td class="mono">'+esc(s.timestamp||'—')+'</td><td class="mono">'+esc(s.hostname||'—')+'</td><td>'+s.cases.length+'</td><td class="mono">'+fmtClock(s.duration||0)+'</td></tr>').join('')+'</tbody></table></div>';
+  if(D.coverage){
+    h+='<div class="sec-title">代码覆盖率（coverage.py）</div><div class="card pad"><div class="kv">'+
+      [['行覆盖率',(D.coverage.line_rate*100).toFixed(2)+'%'],['已覆盖行',D.coverage.lines_covered],['有效行',D.coverage.lines_valid],['生成时间',D.coverage.timestamp]].map(([k,v])=>'<div class="item"><div class="k">'+k+'</div><div class="v mono">'+esc(v)+'</div></div>').join('')+'</div>'+
+      (D.coverage.files?.length?'<div style="margin-top:14px">'+D.coverage.files.map(f=>'<div class="mrow"><div class="mname" title="'+esc(f.filename)+'">'+esc(f.filename)+'</div><div class="mbar"><i style="width:'+(f.rate*100).toFixed(1)+'%;background:var(--brand)"></i></div><div class="mval">'+(f.rate*100).toFixed(0)+'%</div></div>').join('')+'</div>':'')+'</div>';
+  }
+  h+='<div class="sec-title">运行环境与元数据</div><div class="card pad"><table class="tbl"><thead><tr><th>项</th><th>值</th></tr></thead><tbody>'+
+    Object.entries(D.environment||{}).map(([k,v])=>'<tr><td class="dim" style="width:230px">'+esc(k)+'</td><td class="mono">'+esc(typeof v==='object'?JSON.stringify(v):v)+'</td></tr>').join('')+
+    '<tr><td class="dim">报告模板</td><td class="mono">'+esc(D.template||'')+'</td></tr>'+
+    '<tr><td class="dim">生成时间</td><td class="mono">'+esc(D.generated_at||'')+'</td></tr></tbody></table></div>';
+  if(D.notes?.length)h+='<div class="sec-title">口径说明</div>'+D.notes.map(n=>'<div class="note-box" style="margin-bottom:8px">'+esc(n)+'</div>').join('');
+  $('#env').innerHTML=h;
+})();
+
+/* ---------- lightbox ---------- */
+function openLightbox(src,cap){$('#lbImg').src=src;$('#lbCap').textContent=cap||'';$('#lightbox').classList.add('on')}
+$('#lbClose').onclick=()=>$('#lightbox').classList.remove('on');
+$('#lightbox').onclick=e=>{if(e.target.id==='lightbox')e.currentTarget.classList.remove('on')};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#lightbox').classList.remove('on')});
+</script>
+</body>
+</html>

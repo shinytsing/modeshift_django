@@ -23,6 +23,7 @@ from apps.tools.services.testcase_pipeline import evaluate_case_document, evalua
 
 DEFAULT_BASE_URL = "http://127.0.0.1:8000"
 ARTIFACTS_DIRECTORY = PROJECT_ROOT / "qa" / "artifacts"
+REPORT_SCRIPT = PROJECT_ROOT / ".agents" / "skills" / "qa-html-report" / "scripts" / "render_report.py"
 
 
 def reset_artifacts() -> None:
@@ -83,6 +84,41 @@ def generate_allure_report() -> None:
     )
     if completed.returncode:
         print("WARNING: Allure HTML report generation failed; pytest artifacts remain available.")
+
+
+def generate_html_report(base_url: str) -> None:
+    """Render the detailed HTML report from the artifacts this run just produced.
+
+    The template lives in .agents/skills/qa-html-report/; this runner only points it at
+    fresh evidence. It is stdlib-only, so CI needs no extra dependency.
+    """
+    junit = ARTIFACTS_DIRECTORY / "junit.xml"
+    if not REPORT_SCRIPT.is_file():
+        print("WARNING: qa-html-report template missing; keeping pytest-html output only.")
+        return
+    if not junit.is_file():
+        return
+
+    command = [
+        sys.executable, str(REPORT_SCRIPT),
+        "--project", "ModeShift · 质量看板",
+        "--title", "QAToolBox API / UI 测试报告",
+        "--subtitle", "由本次运行的 JUnit 结果、Allure 证据、需求规格与测试源码汇总生成。",
+        "--suite", f"本次运行::mixed::{junit}",
+        "--allure-results", str(ARTIFACTS_DIRECTORY / "allure-results"),
+        "--source-root", str(PROJECT_ROOT / "qa"),
+        "--out", str(ARTIFACTS_DIRECTORY / "report.html"),
+        "--assets", str(ARTIFACTS_DIRECTORY / "report-assets"),
+        "--split", "--split-by-classname",
+        "--meta", f"BASE_URL={base_url}",
+    ]
+    spec_dir = PROJECT_ROOT / "test-agent" / "spec" / "cases"
+    for spec in sorted(spec_dir.glob("*.yaml")):
+        command.extend(["--spec", str(spec)])
+
+    completed = subprocess.run(command, cwd=PROJECT_ROOT, check=False)
+    if completed.returncode:
+        print("WARNING: detailed HTML report generation failed; pytest artifacts remain available.")
 
 
 def run_ai_quality_gate(environment: dict[str, str]) -> int:
@@ -177,6 +213,7 @@ def main(arguments: list[str] | None = None) -> int:
             check=False,
         )
         generate_allure_report()
+        generate_html_report(base_url)
         ai_gate_result = run_ai_quality_gate(environment)
         return pytest_result.returncode or ai_gate_result
     finally:

@@ -98,6 +98,25 @@ jobs:
           PYTHON: python
         run: ./run.sh --cov
 
+      # 用同一个可复用模板把 CI 的 junit + coverage 渲染成详细 API 报告，
+      # 随 qa-framework-reports artifact 一起下载。脚本只用标准库，不装额外依赖。
+      - name: Render detailed API report
+        if: always()
+        continue-on-error: true
+        run: |
+          python ../.agents/skills/qa-html-report/scripts/render_report.py \
+            --project "ModeShift · 质量看板" \
+            --title "API 契约测试报告 (qa_framework)" \
+            --subtitle "CI 批次：接口契约、业务逻辑与已登记缺陷；含源码、断言点与覆盖率。" \
+            --suite "API 接口自动化::api::reports/junit.xml" \
+            --coverage reports/coverage.xml \
+            --spec ../test-agent/spec/cases/REQ-001.yaml \
+            --source-root . \
+            --out reports/report.html \
+            --assets reports/report-assets \
+            --meta "CI=GitHub Actions / qa-framework" \
+            --note "本批次仅跑 qa_framework 接口用例；UI 与 Allure 视觉证据属于 qa/ 全链路批次，不在本报告内。"
+
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v4

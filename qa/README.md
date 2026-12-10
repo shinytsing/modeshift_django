@@ -62,6 +62,25 @@ python3 qa/scripts/run_suite.py --smoke
 All three commands use the same server lifecycle, `BASE_URL` contract, artifact location, and
 Allure rendering. The full-suite command is the CI quality gate.
 
+## Detailed HTML report
+
+`qa/artifacts/report.html` is the primary report. After every `run_suite.py` run it is
+rendered by `.agents/skills/qa-html-report/` (a reusable `template.html` plus a
+stdlib-only `render_report.py`) from `junit.xml`, `allure-results/`, the requirement
+specs in `test-agent/spec/cases/`, and the test source. It contains KPI cards,
+per-suite pass-rate rings, module distribution, a searchable/filterable case list
+with steps, assertions, screenshots, request/response evidence, failure traces and
+source snippets, plus environment and data-provenance tabs.
+
+- `report-api.html` / `report-ui.html`: per-suite reports (`--split`)
+- `report-assets/`: screenshot attachments referenced by relative path
+- `report-pytest.html`: raw pytest-html output, kept as evidence
+- `allure-report/index.html`: original Allure report, still generated
+
+The report is self-contained (inline CSS/JS, no CDN) and works offline. Data
+provenance is explicit: each suite lists its own junit path and batch timestamp;
+reports assembled from different batches never claim to be a single run.
+
 ## Allure report
 
 Open `qa/artifacts/allure-report/index.html` after a run. It contains both categories:
@@ -108,7 +127,9 @@ sample and source-attribution checks are required before claiming those properti
 ## Other evidence
 
 - `junit.xml`: machine-readable CI result
-- `report.html`: pytest execution report
+- `report.html`: detailed HTML report (primary deliverable)
+- `report-pytest.html`: raw pytest-html execution report
+- `report-api.html` / `report-ui.html` / `report-assets/`: per-suite reports and screenshots
 - `allure-results/`: Allure source data
 - `allure-report/`: rendered Allure HTML report for API and UI tests
 - `playwright/`: failure-only screenshot, video, and trace evidence
