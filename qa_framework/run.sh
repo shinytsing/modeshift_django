@@ -9,6 +9,13 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PYTHON="${PYTHON:-$HERE/../.venv311/bin/python}"
 
+# 允许 PYTHON 传裸命令名（CI 上常见 PYTHON=python）。
+# [[ -x "python" ]] 检查的是当前目录下名为 python 的文件，裸命令名必然判失败，
+# 所以先按 PATH 解析成绝对路径再交给下面的 -x 检查。
+if [[ "$PYTHON" != */* ]]; then
+  PYTHON="$(command -v "$PYTHON" 2>/dev/null || echo "$PYTHON")"
+fi
+
 if [[ ! -x "$PYTHON" ]]; then
   echo "[run.sh] 找不到解释器: $PYTHON" >&2
   echo "        可用 PYTHON=/path/to/python ./run.sh 覆盖" >&2
