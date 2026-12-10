@@ -488,6 +488,133 @@ def _attach_videos(
     return notes, orphans
 
 
+_SCENARIO_LABELS = {
+    "normal-page": "真实页面 · 正常态",
+    "injected-blank": "反向注入 · 白屏",
+    "injected-black": "反向注入 · 黑屏",
+    "injected-misalign": "反向注入 · 坐标不齐",
+    "injected-overflow": "反向注入 · 横向溢出",
+    "injected-broken-image": "反向注入 · 破图",
+}
+
+
+def _load_visual_reports(paths: list[str], assets_dir: Path, out_dir: Path, notes: list[str]) -> dict:
+    """读视觉完整性探针 / Midscene 的 JSON，把截图拷进 assets 改成相对路径。
+
+    两类数据源：
+    * ``engine=deterministic-playwright`` → ``scenarios``（QA 的几何+像素探针）
+    * ``engine=midscene-ai-vision``       → ``checks``（语义视觉断言）
+
+    关键口径：Midscene 的 ``status=skipped`` 表示**未验证**，报告里必须醒目
+    标注，绝不能渲染成「通过」。
+    """
+    visual: dict = {
+        "deterministic": {"status": "missing", "scenarios": [], "notes": []},
+        "midscene": {"status": "missing", "checks": [], "notes": []},
+    }
+    rel_assets = os.path.relpath(assets_dir, out_dir).replace(os.sep, "/")
+
+    def _copy_shot(raw: str | None, src_json: Path, prefix: str) -> str:
+        if not raw:
+            return ""
+        p = Path(raw)
+        if not p.is_absolute():
+            p = src_json.parent / p
+        if not p.is_file():
+            return ""
+        dest_name = f"visual-{prefix}-{p.name}"
+        dest = assets_dir / dest_name
+        # 无条件覆盖：同一场景重跑后截图内容可能变了但字节数恰好相同，
+        # 用大小判断会留下上一批的旧画面。
+        try:
+            shutil.copy2(p, dest)
+        except OSError:
+            return ""
+        return f"{rel_assets}/{dest_name}"
+
+    for raw in paths:
+        src = Path(raw)
+        if not src.is_file():
+            notes.append(f"视觉完整性报告不存在：{src}（对应检查未执行）")
+            continue
+        try:
+            data = json.loads(src.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            notes.append(f"视觉完整性报告解析失败：{src} ({exc})")
+            continue
+
+        engine = data.get("engine") or ""
+        if engine == "deterministic-playwright":
+            scenarios = []
+            for sc in data.get("scenarios") or []:
+                shot = sc.get("screenshot") or ""
+                stem = Path(shot).stem if shot else "unknown"
+                findings = sc.get("findings") or []
+                summary = sc.get("summary") or {}
+                scenarios.append(
+                    {
+                        "name": _SCENARIO_LABELS.get(stem, stem),
+                        "url": sc.get("url", ""),
+                        "captured_at": sc.get("captured_at", ""),
+                        "critical": summary.get("critical", 0),
+                        "warning": summary.get("warning", 0),
+                        "total": summary.get("total", len(findings)),
+                        "pixel": sc.get("pixel") or {},
+                        "screenshot": _copy_shot(shot, src, stem),
+                        "findings": [
+                            {
+                                "code": f.get("code", ""),
+                                "severity": f.get("severity", "info"),
+                                "title": f.get("title", ""),
+                                "detail": f.get("detail", ""),
+                            }
+                            for f in findings
+                        ],
+                    }
+                )
+            visual["deterministic"] = {
+                "status": "verified" if scenarios else "missing",
+                "generated_at": data.get("generated_at", ""),
+                "source": str(src),
+                "model_used": bool(data.get("model_used")),
+                "scenarios": scenarios,
+                "notes": ["零 VLM 依赖，DOM 几何 + Pillow 像素统计，结果可重复。"],
+            }
+        elif engine == "midscene-ai-vision":
+            checks = []
+            for c in data.get("checks") or []:
+                shot = c.get("screenshot")
+                if shot and not Path(shot).is_absolute():
+                    shot = str(src.parent / shot)
+                checks.append(
+                    {
+                        "id": c.get("id", ""),
+                        "title": c.get("title", ""),
+                        "type": c.get("type", "assert"),
+                        "severity": c.get("severity", "warning"),
+                        "prompt": c.get("prompt", ""),
+                        "note": c.get("note"),
+                        "status": c.get("status", "skipped"),
+                        "reason": c.get("reason"),
+                        "duration_ms": c.get("duration_ms", 0),
+                        "screenshot": _copy_shot(shot, src, c.get("id", "check")),
+                    }
+                )
+            visual["midscene"] = {
+                "status": data.get("status", "missing"),
+                "generated_at": data.get("generated_at", ""),
+                "source": str(src),
+                "model": data.get("model") or {},
+                "skip_reason": data.get("skip_reason"),
+                "checks": checks,
+                "notes": data.get("notes") or [],
+            }
+        else:
+            notes.append(f"未识别的视觉报告 engine={engine!r}：{src}")
+
+    return visual
+
+
 def _prune_assets(assets_dir: Path, doc: dict) -> int:
     """删掉本次报告未引用的历史附件。
 
@@ -507,6 +634,13 @@ def _prune_assets(assets_dir: Path, doc: dict) -> int:
     for item in doc.get("orphan_videos") or []:
         if item.get("src"):
             referenced.add(Path(item["src"]).name)
+    v = doc.get("visual") or {}
+    for sc in (v.get("deterministic") or {}).get("scenarios") or []:
+        if sc.get("screenshot"):
+            referenced.add(Path(sc["screenshot"]).name)
+    for c in (v.get("midscene") or {}).get("checks") or []:
+        if c.get("screenshot"):
+            referenced.add(Path(c["screenshot"]).name)
     removed = 0
     for f in assets_dir.iterdir():
         if f.is_file() and f.name not in referenced:
@@ -648,6 +782,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--source-root", action="append", default=[], help="测试源码根，用于 AST 提取，可重复")
     p.add_argument("--coverage", default="", help="coverage.py 的 coverage.xml（可选）")
     p.add_argument(
+        "--visual-report",
+        action="append",
+        default=[],
+        help="视觉完整性 JSON（可重复）：visual-integrity.json / visual-anomaly.json",
+    )
+    p.add_argument(
         "--video-dir",
         default="",
         help="pytest-playwright --output 目录，递归扫描 webm/mp4 并挂到用例",
@@ -754,8 +894,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     notes += video_notes
 
+    visual = _load_visual_reports(args.visual_report, assets, out_dir, notes)
     doc = _build_document(args, suites, notes, specs)
     doc["orphan_videos"] = orphan_videos
+    doc["visual"] = visual
     written = [_write_report(template, doc, out)]
 
     if args.split:

@@ -227,6 +227,23 @@ html[data-theme="dark"] .evi-txt pre{background:transparent;color:#c3cde2}
   .mrow{grid-template-columns:120px 1fr 52px}.case-id{display:none}
   .suite-card{gap:14px}.topbar .gen-time{display:none}
 }
+/* ---------- visual integrity ---------- */
+.vis-banner{border-radius:12px;padding:14px 17px;margin-bottom:16px;font-size:12.5px;line-height:1.65}
+.vis-banner.warn{background:var(--warn-bg);border:1px solid var(--warn);color:var(--ink2)}
+.vis-banner.ok{background:var(--ok-bg);border:1px solid var(--line);color:var(--ink2)}
+.vis-banner b{font-weight:700}
+.vis-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.vis-card{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
+.vis-card .hd{padding:11px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.vis-card .hd b{font-size:12.5px;flex:1;min-width:0}
+.vis-card .bd{padding:12px 14px;font-size:11.5px;line-height:1.6;color:var(--ink2)}
+.vis-card img{width:100%;height:152px;object-fit:cover;object-position:top;display:block;border-top:1px solid var(--line);cursor:zoom-in;background:var(--bg2)}
+.vis-find{border-left:3px solid var(--line);padding:7px 10px;margin:7px 0;background:var(--panel2);border-radius:0 8px 8px 0;font-size:11px;line-height:1.55}
+.vis-find.critical{border-left-color:var(--bad);background:var(--bad-bg)}
+.vis-find.warning{border-left-color:var(--warn);background:var(--warn-bg)}
+.vis-find.info{border-left-color:var(--info);background:var(--info-bg)}
+.vis-find b{font-family:var(--mono);font-size:10px}
+.vis-find .dim{display:block;margin-top:3px}
 @media print{.topbar,.toolbar,.tabs{display:none}.panel{display:block!important}.case-body{display:block!important}}
 </style>
 </head>
@@ -327,6 +344,7 @@ $('#kpis').innerHTML=[
 /* ---------- tabs ---------- */
 const tabDefs=[{id:'overview',label:'总览',cnt:''},
   ...D.suites.map(s=>({id:'suite-'+s.id,label:s.name,cnt:s.cases.length})),
+  {id:'visual',label:'视觉完整性',cnt:(()=>{const v=D.visual||{};const n=((v.deterministic?.scenarios||[]).length+(v.midscene?.checks||[]).length);return n||''})()},
   {id:'evidence',label:'证据',cnt:(()=>{const s=new Set();allCases().forEach(c=>{(c.evidence?.images||[]).forEach(i=>s.add('i:'+i.src));(c.evidence?.videos||[]).forEach(v=>s.add('v:'+v.src))});(D.orphan_videos||[]).forEach(v=>s.add('v:'+v.src));return s.size})()},
   {id:'env',label:'环境与来源',cnt:''}];
 $('#tabs').innerHTML=tabDefs.map((t,i)=>'<button class="tab'+(i===0?' active':'')+'" data-t="'+t.id+'">'+esc(t.label)+(t.cnt!==''?'<span class="cnt">'+t.cnt+'</span>':'')+'</button>').join('');
@@ -497,6 +515,77 @@ D.suites.forEach(s=>{
   });
   apply();
 });
+
+/* ---------- visual integrity ---------- */
+(function(){
+  const v=D.visual||{};
+  const d=v.deterministic||{status:'missing',scenarios:[]};
+  const m=v.midscene||{status:'missing',checks:[]};
+  const sevPill=s=>'<span class="pill '+(s==='critical'?'p-failed':s==='warning'?'p-xfail':'p-skipped')+'">'+
+    (s==='critical'?'致命':s==='warning'?'警告':'信息')+'</span>';
+  const stLabel={passed:'通过',verified:'已验证',failed:'失败',error:'中断',skipped:'未验证',missing:'未执行'};
+  const stPill=s=>'<span class="pill '+
+    (s==='passed'||s==='verified'?'p-passed':s==='failed'||s==='error'?'p-failed':'p-skipped')+'">'+
+    (stLabel[s]||s)+'</span>';
+
+  let h='<div class="vis-banner ok"><b>双通道口径</b> · '+
+    '「确定性几何探针」用 DOM 矩形 + 像素统计判断白屏/黑屏、横向溢出、元素重叠、坐标不齐、破图 —— 离线、零 token、结果可重复；'+
+    '<b>坐标对齐这类几何问题必须由这一层负责</b>。'+
+    '「Midscene 语义视觉检查」是 VLM 看截图做语义判断，补整体观感 / 遮挡 / 报错文案；'+
+    '模型对空间关系判断模糊且存在非确定性，<b>不进确定性门禁</b>。</div>';
+
+  const crit=d.scenarios.reduce((a,s)=>a+(s.critical||0),0);
+  h+='<div class="sec-title">A · 确定性视觉完整性探针 <span class="dim" style="font-weight:400;font-size:12px">（'+
+     d.scenarios.length+' 个场景 / '+crit+' 项致命 / '+(d.status==='verified'?'结果已验证':'未执行')+'）</span></div>';
+  if(!d.scenarios.length){
+    h+='<div class="empty">本次没有确定性探针结果。运行 qa/ui/test_visual_integrity_ui.py 生成。</div>';
+  }else{
+    h+='<div class="vis-grid">'+d.scenarios.map(s=>{
+      const bad=(s.critical||0)>0;
+      const px=s.pixel||{};
+      return '<div class="vis-card"><div class="hd">'+
+        (bad?'<span class="pill p-failed">发现异常</span>':'<span class="pill p-passed">正常</span>')+
+        '<b>'+esc(s.name)+'</b>'+sevPill(bad?'critical':'info')+'</div>'+
+        '<div class="bd">'+
+          '<div class="dim">致命 '+(s.critical||0)+' · 警告 '+(s.warning||0)+' · 共 '+(s.total||0)+' 项</div>'+
+          (px.luma_mean!=null?'<div class="dim">像素亮度均值 '+esc(px.luma_mean)+' / 标准差 '+esc(px.luma_stddev)+' / 主色占比 '+esc(px.dominant_ratio)+'</div>':'')+
+          (s.findings||[]).map(f=>'<div class="vis-find '+esc(f.severity)+'"><b>'+esc(f.code)+'</b> '+esc(f.title)+
+            '<span class="dim">'+esc(f.detail)+'</span></div>').join('')+
+        '</div>'+
+        (s.screenshot?'<img src="'+esc(s.screenshot)+'" alt="'+esc(s.name)+'" data-src="'+esc(s.screenshot)+'" data-cap="'+esc(s.name)+'">':'')+
+      '</div>';
+    }).join('')+'</div>';
+  }
+
+  h+='<div class="sec-title" style="margin-top:22px">B · Midscene 语义视觉检查 <span class="dim" style="font-weight:400;font-size:12px">（'+
+      m.checks.length+' 条 · '+esc(m.status)+'）</span></div>';
+  if(m.status!=='passed'&&m.status!=='failed'){
+    h+='<div class="vis-banner warn"><b>⚠ 未验证（'+esc(m.status)+'）</b><br>'+
+       esc(m.skip_reason||'未提供 Midscene 执行结果')+
+       '<br>下面检查项状态为「未验证」，<b>不是通过，也不是失败</b>；本次报告不把 VLM 判定计入通过率。'+
+       '启用：配置 MIDSCENE_MODEL_* 后运行 <code>node qa/midscene/run_visual_check.mjs</code>。</div>';
+  }else{
+    h+='<div class="vis-banner '+(m.status==='passed'?'ok':'warn')+'">执行状态 '+stPill(m.status)+
+       ' · 模型 '+esc((m.model||{}).name||'—')+'</div>';
+  }
+  h+='<div class="card pad" style="margin-bottom:14px"><div class="kv">'+
+    [['执行状态',m.status],['模型',(m.model||{}).name||'—'],['模型族',(m.model||{}).family||'—'],
+     ['Base URL',(m.model||{}).base_url||'—'],['API Key',(m.model||{}).api_key||'未配置'],
+     ['生成时间',m.generated_at||'—']].map(([k,val])=>
+      '<div class="item"><div class="k">'+esc(k)+'</div><div class="v mono">'+esc(val)+'</div></div>').join('')+
+    '</div></div>';
+  h+=m.checks.length?'<div class="card pad"><table class="tbl"><thead><tr><th>ID</th><th>检查项</th><th>类型</th><th>严重度</th><th>状态</th><th>模型理由 / 结果</th></tr></thead><tbody>'+
+    m.checks.map(c=>'<tr><td class="mono">'+esc(c.id)+'</td><td><b>'+esc(c.title)+'</b>'+
+      '<div class="dim" style="margin-top:4px;max-width:420px">'+esc(String(c.prompt||'').replace(/\s+/g,' ').slice(0,180))+'</div>'+
+      (c.note?'<div class="dim" style="margin-top:3px">注：'+esc(c.note)+'</div>':'')+'</td>'+
+      '<td class="mono">'+esc(c.type)+'</td><td>'+sevPill(c.severity)+'</td><td>'+stPill(c.status)+'</td>'+
+      '<td class="dim">'+esc(c.reason||'—')+'</td></tr>').join('')+'</tbody></table></div>':
+      '<div class="empty">没有语义检查项。</div>';
+  if(m.notes?.length)h+='<div class="sec-title" style="margin-top:16px">口径说明</div>'+
+    m.notes.map(n=>'<div class="note-box" style="margin-bottom:8px">'+esc(n)+'</div>').join('');
+  $('#visual').innerHTML=h;
+  $('#visual').addEventListener('click',e=>{const im=e.target.closest('.vis-card img');if(im)openLightbox(im.dataset.src,im.dataset.cap)});
+})();
 
 /* ---------- evidence ---------- */
 (function(){

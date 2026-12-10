@@ -30,6 +30,8 @@ description: Generate a self-contained, detailed and visually polished HTML QA r
   --suite "UI 浏览器自动化::ui::qa/artifacts/junit.xml" \
   --allure-results qa/artifacts/allure-results \
   --video-dir qa/artifacts/playwright-artifacts \
+  --visual-report qa/artifacts/visual-integrity.json \
+  --visual-report qa/midscene/results/visual-anomaly.json \
   --spec test-agent/spec/cases/REQ-001.yaml \
   --spec test-agent/spec/cases/REQ-002.yaml \
   --source-root qa --source-root qa_framework \
@@ -47,6 +49,8 @@ description: Generate a self-contained, detailed and visually polished HTML QA r
 - `qa/artifacts/report-assets/` — 截图 + 录屏附件（相对路径引用，整目录可拷走）
 - `qa/artifacts/report-pytest.html` — 原始 pytest-html 报告保留为证据
 - `qa/artifacts/playwright-artifacts/` — pytest-playwright `--video=on` 的原始 webm / trace / 失败截图
+- `qa/artifacts/visual-integrity.json` — 确定性视觉探针（DOM 几何 + 像素）结果，含 6 个场景与截图
+- `qa/midscene/results/visual-anomaly.json` — Midscene 语义视觉检查结果（VLM 不可用时为 `skipped`）
 
 ## 运行链路已接入
 
@@ -89,6 +93,11 @@ generate_html_report()   # 新增
   失败/预期失败完整堆栈、源码片段（折叠）
 - 证据 Tab：截图画廊 + 灯箱、**操作录屏画廊（`<video controls>` 可播放/拖动）**、文本/接口证据表
 - 用例卡片内：截图 + 录屏内联播放器 + 文本证据，按用例聚合
+- 视觉完整性 Tab：A 确定性探针（6 个场景卡片，逐条列出 `BLANK_SCREEN` /
+  `HORIZONTAL_OVERFLOW` / `ELEMENT_OVERLAP` / `GROUP_GAP_UNEVEN` 等异常码、
+  像素亮度统计、可点开的证据截图）+ B Midscene 语义检查（模型信息、
+  6 条 `aiAssert`/`aiQuery` 断言表、每条的模型理由）。
+  **B 层 `status=skipped` 时用醒目橙色横幅标「未验证」，不计入通过率。**
 - 环境 Tab：数据批次来源表、coverage.py 行覆盖率与 Top 文件、运行环境元数据、口径说明
 
 ## UI 证据规范：截图时机与「肉眼可见的错误」
@@ -127,5 +136,9 @@ generate_html_report()   # 新增
   hash，多次试跑会累积孤儿文件）。想保留多次运行的证据，请给每次运行不同的 `--assets`。
 - `--video-dir` 指向的目录不存在时脚本静默跳过，不会让报告生成失败；
   视频以相对路径拷进 `report-assets/`，整目录拷走即可离线播放。
+- `--visual-report` 可重复，识别 `engine=deterministic-playwright` 与
+  `engine=midscene-ai-vision` 两种 JSON；截图无条件拷进 `report-assets/`，
+  且 `_prune_assets()` 会把这些引用算进去，不会被当孤儿清掉。
+  **Midscene 的 `skipped` 必须原样呈现为「未验证」，绝不能渲染成通过。**
 - 改完模板后用 Chrome 无头渲染截图自检：检查 KPI 数、Tab 数、图片 `naturalWidth>0`、
   `<video>` 的 `readyState`/`duration`、console 无 error、无残留 `%%` 占位符。

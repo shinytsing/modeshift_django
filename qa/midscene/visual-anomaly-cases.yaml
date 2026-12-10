@@ -1,0 +1,63 @@
+# Midscene 语义级视觉异常检查清单
+#
+# 定位：Midscene 是「看截图做语义判断」的 VLM Agent，补的是 DOM 探针看不到的
+#       东西（整体观感、遮挡、破图观感、报错文案、渲染成功态）。
+# 边界：精确坐标对齐 / 像素级布局由 qa/ui/visual_integrity.py 的确定性几何
+#       探针负责，不写在这里 —— 官方与行业实践都指出 VLM 对空间关系判断模糊。
+# 断言写法：具体、肯定句、可判定，避免「页面看起来正常」这类模糊描述。
+#
+# 执行：cd qa/midscene && node run_visual_check.mjs
+# 缺 MIDSCENE_MODEL_* 配置时输出 status=skipped，不调用模型、不伪造通过。
+
+target: /tools/food_randomizer/
+
+checks:
+  - id: VIS-01
+    type: assert
+    severity: critical
+    title: 页面主体内容已正常渲染
+    prompt: >-
+      页面主体区域已经渲染出食物随机选择器的完整内容，能看到「选择餐种」「菜系偏好」
+      等筛选分组和「开始选择」按钮；不是空白页、纯黑页、纯白页，也不是只有加载动画
+      而没有实际内容的状态。
+
+  - id: VIS-02
+    type: assert
+    severity: critical
+    title: 没有可见的报错或调试信息
+    prompt: >-
+      页面上没有显示 JavaScript 报错文字、异常堆栈、500/404 错误页内容、
+      "Internal Server Error" 之类的服务端错误文案，也没有调试用的原始 JSON。
+
+  - id: VIS-03
+    type: assert
+    severity: warning
+    title: 关键控件完整可见且未被遮挡
+    prompt: >-
+      「开始选择」按钮和所有筛选卡片都完整可见，没有被弹窗、浮层或其他元素
+      遮挡覆盖，文字也没有被截断成半截。
+
+  - id: VIS-04
+    type: assert
+    severity: warning
+    title: 图片正常显示无破图占位
+    prompt: >-
+      页面上的图片都正常显示，没有浏览器破图占位符、空白图框、
+      加载失败的小图标或大片该有图却空白的区域。
+
+  - id: VIS-05
+    type: assert
+    severity: warning
+    title: 整体布局没有明显错乱
+    prompt: >-
+      页面整体布局整齐，筛选卡片按分组成行排列，没有明显的大块元素互相重叠、
+      错位到大范围偏离、或者本该有内容却出现大面积异常空白的情况。
+    note: 粗粒度语义判断；精确坐标对齐由确定性几何探针负责，不要用它替代像素基线。
+
+  - id: VIS-Q01
+    type: query
+    severity: info
+    title: 抽取可见的筛选分组标题
+    prompt: >-
+      提取页面上当前可见的所有筛选分组标题文字，返回一个字符串数组。
+      只返回页面上真实可见的文字，不要推测或补充。

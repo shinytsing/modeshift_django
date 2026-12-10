@@ -79,6 +79,22 @@ mirrored into a visible in-page banner (the native dialog is still invoked), so 
 is actually readable in screenshots. See `.agents/skills/qa-html-report/SKILL.md` for the
 full contract and `qa/pytest.ini` for `--video=on`.
 
+Visual integrity is checked in two channels, surfaced in the report's
+"视觉完整性" tab:
+
+- **A · deterministic probe** (`qa/ui/visual_integrity.py` +
+  `test_visual_integrity_ui.py`): DOM geometry + Pillow pixel stats detect blank/black
+  screens, horizontal overflow, overlapping elements, uneven card spacing (coordinate
+  misalignment), clipped text and broken images. Zero VLM, offline, repeatable.
+  Five cases deliberately inject bad states (white/black screen, misaligned cards,
+  overflow, broken image) and assert the probe reports them — self-verification.
+- **B · Midscene semantic checks** (`qa/midscene/run_visual_check.mjs` +
+  `visual-anomaly-cases.yaml`): `aiAssert`/`aiQuery` on rendered screenshots for
+  overall appearance, occlusion and error text. Requires `MIDSCENE_MODEL_*`; when no
+  VLM is available it writes `status=skipped` and the report shows **未验证**
+  (not passed, not failed). Coordinate alignment is deliberately NOT delegated to
+  the VLM — see `qa/midscene/README-视觉检查.md` for the GitHub research and boundaries.
+
 - `report-api.html` / `report-ui.html`: per-suite reports (`--split`)
 - `report-assets/`: screenshot + webm attachments referenced by relative path
 - `report-pytest.html`: raw pytest-html output, kept as evidence
@@ -140,6 +156,8 @@ sample and source-attribution checks are required before claiming those properti
 - `allure-results/`: Allure source data
 - `allure-report/`: rendered Allure HTML report for API and UI tests
 - `playwright-artifacts/`: per-test webm recordings (`--video=on`), plus failure-only screenshot and trace
+- `visual-integrity.json` / `visual-integrity/*.png`: deterministic visual probe results and evidence shots
+- `qa/midscene/results/visual-anomaly.json`: Midscene semantic visual checks (may be `skipped`)
 
 The contracts and risk rationale live in [project context](../.agents/qa-project-context.md) and
 the reusable API/UI agent workflows live under `.agents/skills/`.
