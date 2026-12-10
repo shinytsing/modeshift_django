@@ -62,6 +62,7 @@ _IMAGE_TYPES = {"image/png", "image/jpg", "image/jpeg", "image/gif", "image/webp
 # JUnit
 # --------------------------------------------------------------------------- #
 
+
 def _clean_name(name: str) -> str:
     """去掉 pytest 参数化后缀 [chromium] / [REQ-001-01]。"""
     prev = None
@@ -105,26 +106,28 @@ def _parse_junit(path: Path) -> dict:
                 else:
                     ctype = (child.get("type") or "").lower()
                     status = "xfail" if "xfail" in ctype else "skipped"
-            cases.append({
-                "id": "",
-                "name": name,
-                "display": _display_name(name),
-                "classname": classname,
-                "module": classname.rsplit(".", 1)[-1] or "其他",
-                "status": status,
-                "time": float(tc.get("time") or 0),
-                "message": message,
-                "trace": trace,
-                "file": "",
-                "lineno": None,
-                "doc": "",
-                "source": "",
-                "markers": [],
-                "req_id": "",
-                "spec": None,
-                "allure": None,
-                "evidence": {"images": [], "texts": []},
-            })
+            cases.append(
+                {
+                    "id": "",
+                    "name": name,
+                    "display": _display_name(name),
+                    "classname": classname,
+                    "module": classname.rsplit(".", 1)[-1] or "其他",
+                    "status": status,
+                    "time": float(tc.get("time") or 0),
+                    "message": message,
+                    "trace": trace,
+                    "file": "",
+                    "lineno": None,
+                    "doc": "",
+                    "source": "",
+                    "markers": [],
+                    "req_id": "",
+                    "spec": None,
+                    "allure": None,
+                    "evidence": {"images": [], "texts": []},
+                }
+            )
 
     return {
         "junit": str(path),
@@ -147,6 +150,7 @@ def _timestamp_epoch(ts: str) -> float | None:
 # --------------------------------------------------------------------------- #
 # 源码（AST）
 # --------------------------------------------------------------------------- #
+
 
 def _index_sources(roots: list[Path], classnames: list[str]) -> dict[str, dict]:
     """按 classname 反查测试文件，抽出每个测试函数的 doc / 源码 / markers / 行号。
@@ -177,7 +181,7 @@ def _index_sources(roots: list[Path], classnames: list[str]) -> dict[str, dict]:
             if not node.name.startswith("test"):
                 continue
             end = getattr(node, "end_lineno", None) or node.lineno
-            snippet = "\n".join(lines[node.lineno - 1: min(end, node.lineno + 55)])
+            snippet = "\n".join(lines[node.lineno - 1 : min(end, node.lineno + 55)])
             markers = []
             for dec in node.decorator_list:
                 seg = ast.get_source_segment(text, dec) or ""
@@ -210,6 +214,7 @@ def _attach_source(cases: list[dict], index: dict[str, dict]) -> None:
 # --------------------------------------------------------------------------- #
 # 需求规格（YAML，可选）
 # --------------------------------------------------------------------------- #
+
 
 def _load_specs(paths: list[Path]) -> tuple[list[dict], list[str]]:
     try:
@@ -266,7 +271,9 @@ def _match_spec(c: dict, specs: list[dict]) -> dict | None:
         return hinted
 
     # 2) 同需求范围内的 AC 匹配
-    pool = [s for s in specs if (not requirement or s.get("requirement") == requirement or s.get("id", "").startswith(requirement))]
+    pool = [
+        s for s in specs if (not requirement or s.get("requirement") == requirement or s.get("id", "").startswith(requirement))
+    ]
     pool = [s for s in pool if s.get("type") in (None, "api" if "api" in c["classname"] else "ui")] or pool
     if acs:
         exact = [s for s in pool if set(s.get("acceptance") or []) == acs]
@@ -312,6 +319,7 @@ def _attach_specs(cases: list[dict], specs: list[dict]) -> None:
 # --------------------------------------------------------------------------- #
 # Allure 证据
 # --------------------------------------------------------------------------- #
+
 
 def _load_allure(results_dir: Path) -> list[dict]:
     out = []
@@ -401,6 +409,7 @@ def _attach_allure(
 # 覆盖率
 # --------------------------------------------------------------------------- #
 
+
 def _parse_coverage(path: Path | None) -> dict | None:
     if not path or not path.is_file():
         return None
@@ -434,6 +443,7 @@ def _parse_coverage(path: Path | None) -> dict | None:
 # --------------------------------------------------------------------------- #
 # 组装 + 渲染
 # --------------------------------------------------------------------------- #
+
 
 def _build_document(args: argparse.Namespace, suites: list[dict], notes: list[str], specs: list[dict]) -> dict:
     all_cases = [c for s in suites for c in s["cases"]]
@@ -479,13 +489,15 @@ def _build_document(args: argparse.Namespace, suites: list[dict], notes: list[st
         "environment": env,
         "coverage": _parse_coverage(Path(args.coverage) if args.coverage else None),
         "ac_coverage": {"covered": ac_covered, "total": ac_total},
-        "notes": notes + [
+        "notes": notes
+        + [
             "口径说明：「验收标准覆盖」= 规格中声明的 AC 被本次至少一条用例关联的比例，"
             "是需求→用例的追溯指标，不代表需求验收完成度，也不等于代码覆盖率。"
             f"本次 {total} 条用例中有 {sum(1 for c in all_cases if not c.get('spec'))} 条未关联规格（契约/探索性用例或规格中无对应条目），"
             "其卡片仍保留源码、耗时与执行证据。",
             "Allure 证据按「JUnit 批次时间窗口 + 用例名」匹配；窗口外的历史运行截图不会被挂到本次结果上。",
-        ] + list(args.note or []),
+        ]
+        + list(args.note or []),
     }
 
 
@@ -508,10 +520,16 @@ def _write_report(template: Path, doc: dict, out: Path) -> Path:
 # CLI
 # --------------------------------------------------------------------------- #
 
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Render a self-contained, detailed HTML QA report.")
-    p.add_argument("--suite", action="append", default=[], metavar="名称::api|ui::junit.xml",
-                   help="测试集，格式：显示名::类型::junit 路径；可重复")
+    p.add_argument(
+        "--suite",
+        action="append",
+        default=[],
+        metavar="名称::api|ui::junit.xml",
+        help="测试集，格式：显示名::类型::junit 路径；可重复",
+    )
     p.add_argument("--allure-results", default="", help="allure-results 目录（可选）")
     p.add_argument("--spec", action="append", default=[], help="需求规格 YAML，可重复")
     p.add_argument("--source-root", action="append", default=[], help="测试源码根，用于 AST 提取，可重复")
@@ -528,8 +546,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--out", required=True, help="主报告输出路径")
     p.add_argument("--assets", default="", help="附件目录，默认输出路径旁的 report-assets")
     p.add_argument("--split", action="store_true", help="额外按测试集类型生成独立报告")
-    p.add_argument("--split-by-classname", action="store_true",
-                   help="把单个混合 junit 按 classname 拆成 API / UI 两个测试集（run_suite 全量运行时用）")
+    p.add_argument(
+        "--split-by-classname",
+        action="store_true",
+        help="把单个混合 junit 按 classname 拆成 API / UI 两个测试集（run_suite 全量运行时用）",
+    )
     return p.parse_args(argv)
 
 
@@ -579,10 +600,15 @@ def main(argv: list[str] | None = None) -> int:
                 if not groups[kind]:
                     continue
                 ns = dict(s)
-                ns.update({
-                    "id": f"{s['id']}-{kind}", "name": label, "kind": kind,
-                    "cases": groups[kind], "duration": round(sum(c["time"] for c in groups[kind]), 3),
-                })
+                ns.update(
+                    {
+                        "id": f"{s['id']}-{kind}",
+                        "name": label,
+                        "kind": kind,
+                        "cases": groups[kind],
+                        "duration": round(sum(c["time"] for c in groups[kind]), 3),
+                    }
+                )
                 expanded.append(ns)
         suites = expanded
 
@@ -596,7 +622,9 @@ def main(argv: list[str] | None = None) -> int:
         _attach_source(s["cases"], index)
         _attach_specs(s["cases"], specs)
         _attach_allure(s["cases"], results, s, Path(args.allure_results), assets, out_dir)
-        s["cases"].sort(key=lambda c: (_STATUS_ORDER.index(c["status"]) if c["status"] in _STATUS_ORDER else 9, c["module"], c["name"]))
+        s["cases"].sort(
+            key=lambda c: (_STATUS_ORDER.index(c["status"]) if c["status"] in _STATUS_ORDER else 9, c["module"], c["name"])
+        )
         s["totals"] = {k: sum(1 for c in s["cases"] if c["status"] == k) for k in _STATUS_ORDER}
 
     doc = _build_document(args, suites, notes, specs)
@@ -609,8 +637,11 @@ def main(argv: list[str] | None = None) -> int:
             sub["suites"] = [s]
             sub["title"] = f"{s['name']} · {doc['title']}"
             sub["doc_title"] = f"{s['name']} 测试报告"
-            sub["hero_chips"] = [f"用例 {len(s['cases'])} 条", f"通过 {s['totals']['passed']}",
-                                 f"批次 {s['timestamp'] or '—'}"] + (args.hero_chip or [])
+            sub["hero_chips"] = [
+                f"用例 {len(s['cases'])} 条",
+                f"通过 {s['totals']['passed']}",
+                f"批次 {s['timestamp'] or '—'}",
+            ] + (args.hero_chip or [])
             written.append(_write_report(template, sub, out_dir / f"{stem}-{s['kind']}{suffix}"))
 
     total = sum(len(s["cases"]) for s in suites)
