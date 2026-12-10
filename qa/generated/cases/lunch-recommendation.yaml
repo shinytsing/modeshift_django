@@ -1,0 +1,42 @@
+- id: LUNCH-API-001
+  title: 清淡中餐午餐推荐接口返回结果
+  type: api
+  priority: P1
+  method: POST
+  path: /tools/api/food-randomizer/pure-random/
+  request:
+    cuisine_type: chinese
+    meal_type: lunch
+    exclude_recent: false
+  steps:
+    - send: JSON request with the lunch filters
+  assertions:
+    - status_code: 200
+    - json.success: true
+    - json.recommendation.food.name: non_empty
+    - json.recommendation.food.description: non_empty
+
+- id: LUNCH-UI-001
+  title: 选择午餐条件并查看推荐卡片
+  type: ui
+  priority: P1
+  page: /tools/food_randomizer/
+  preconditions:
+    - 用户已登录
+  steps:
+    - action: select
+      target: 午餐
+    - action: select
+      target: 平静 - 推荐养生清淡
+    - action: select
+      target: 中餐
+    - action: select
+      target: 经济实惠 (20-50元)
+    - action: select
+      target: 不吃辣
+    - action: click
+      target: 开始老虎机抽奖
+  assertions:
+    - 推荐结果区域可见
+    - 推荐餐名不为空
+    - 推荐理由不为空

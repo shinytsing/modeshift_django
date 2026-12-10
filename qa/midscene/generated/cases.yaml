@@ -1,0 +1,35 @@
+# 由 spec/cases 生成，供 Midscene 视觉 Agent 执行。
+# 自动生成，请勿手改。改 YAML 源头后重新跑：python -m cli build
+- id: REQ-001-01
+  title: 3D简历页展示高杰与测试开发工程师
+  type: ui
+  priority: P0
+  requirement: REQ-001
+  page: /resume-3d/
+  needs_auth: false
+  steps:
+  - 访问 /resume-3d/ 页面
+  assertions:
+  - 页面上同时能看到"高杰"和"测试开发工程师"这两个词
+- id: REQ-001-02
+  title: 3D简历页导航栏包含四个入口
+  type: ui
+  priority: P0
+  requirement: REQ-001
+  page: /resume-3d/
+  needs_auth: false
+  steps:
+  - 访问 /resume-3d/ 页面
+  assertions:
+  - 页面上同时能看到"经历"、"质量路径"、"能力栈"和"教育"这四个词
+- id: REQ-001-03
+  title: 3D简历页包含下载简历PDF按钮
+  type: ui
+  priority: P1
+  requirement: REQ-001
+  page: /resume-3d/
+  needs_auth: false
+  steps:
+  - 访问 /resume-3d/ 页面
+  assertions:
+  - 页面上能看到"下载简历 PDF"按钮

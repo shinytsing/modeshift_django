@@ -1,0 +1,28 @@
+# 由 test-agent gen 自动生成，请人工 review 后再入库。
+# 生成器：DeepSeek，视觉执行：Midscene
+- id: UI-001
+  title: 验证首页主标题、副标题和核心入口按钮展示正常
+  type: ui
+  priority: P0
+  page: ''
+  needs_auth: false
+  steps:
+  - 访问首页
+  - 等待页面主要元素渲染完成
+  assertions:
+  - 页面上能看到"ModeShift"文字
+  - 页面上能看到"Four Modes, One Beast"文字
+  - 页面上能看到"进入外世界"按钮
+- id: UI-002
+  title: 验证3D简历页面导航及PDF下载入口展示
+  type: ui
+  priority: P0
+  page: resume-3d/
+  needs_auth: false
+  steps:
+  - 访问 3D 简历页面
+  - 查看页面顶部的导航栏及核心操作按钮
+  assertions:
+  - 页面上同时能看到"高杰"和"测试开发工程师"这两个词
+  - 导航栏里同时有"经历""质量路径""能力栈""教育"这几个入口
+  - 页面上能看到"下载简历 PDF"按钮

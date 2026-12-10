@@ -1,0 +1,13 @@
+commit: local-first-slice
+feature: 中午吃什么
+product_document: 需求输入由本地产品说明提供
+changed_files:
+  - apps/tools/views/food_randomizer_views.py
+  - templates/tools/food_randomizer.html
+interfaces:
+  - method: POST
+    path: /tools/api/food-randomizer/pure-random/
+    request_schema: qa/generated/cases/lunch-recommendation.yaml#LUNCH-API-001
+ui:
+  page: /tools/food_randomizer/
+  case_schema: qa/generated/cases/lunch-recommendation.yaml#LUNCH-UI-001

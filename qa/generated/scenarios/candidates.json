@@ -1,0 +1,26 @@
+{
+  "base_url": "http://127.0.0.1:8000",
+  "total_routes": 808,
+  "candidate_count": 2,
+  "rejected_count": 631,
+  "candidates": [
+    {
+      "path": "",
+      "url": "http://127.0.0.1:8000/",
+      "view": "home_view",
+      "app": "views",
+      "needs_auth": false,
+      "priority": "P0",
+      "reason": "公开页面"
+    },
+    {
+      "path": "resume-3d/",
+      "url": "http://127.0.0.1:8000/resume-3d/",
+      "view": "resume_3d_view",
+      "app": "views",
+      "needs_auth": false,
+      "priority": "P0",
+      "reason": "公开页面"
+    }
+  ]
+}

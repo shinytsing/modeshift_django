@@ -1,0 +1,14 @@
+{
+  "name": "modeshift-qa-midscene",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "node --check run_generated_case.mjs",
+    "smoke": "node run_generated_case.mjs"
+  },
+  "dependencies": {
+    "@midscene/web": "1.12.2",
+    "js-yaml": "4.1.0",
+    "playwright": "1.62.1"
+  }
+}

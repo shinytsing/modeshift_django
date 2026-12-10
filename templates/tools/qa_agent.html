@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}QA Agent · QAToolBox{% endblock %}
+{% block content %}
+<div style="max-width:1000px;margin:32px auto;padding:0 20px">
+  <h1>QA Agent</h1>
+  <p>用自然语言让 Agent 执行现有 API、UI、E2E 和线上只读 smoke 检查。</p>
+  <label for="base-url">目标地址（测试环境或线上只读检查时填写）</label>
+  <input id="base-url" value="{{ default_base_url }}" style="display:block;width:100%;padding:10px;margin:8px 0 16px" placeholder="测试环境地址，可留空">
+  <div id="messages" style="min-height:320px;border:1px solid #ddd;padding:16px;margin-bottom:12px"></div>
+  <form id="chat-form" style="display:flex;gap:8px">
+    <input id="message" required style="flex:1;padding:12px" placeholder="例如：帮我验收当前改动">
+    <button type="submit">发送</button>
+  </form>
+  <p style="color:#666">示例：帮我跑接口测试、验证测试环境、检查线上是否健康、为什么刚才阻断。</p>
+</div>
+<script>
+const messages = document.getElementById('messages');
+const form = document.getElementById('chat-form');
+const input = document.getElementById('message');
+const baseUrl = document.getElementById('base-url');
+function add(role, text) {
+  const item = document.createElement('p');
+  item.innerHTML = `<strong>${role}：</strong> ${text.replaceAll('\n', '<br>')}`;
+  messages.appendChild(item);
+  messages.scrollTop = messages.scrollHeight;
+}
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const message = input.value.trim();
+  if (!message) return;
+  add('你', message);
+  input.value = '';
+  add('QA Agent', '正在执行…');
+  const pending = messages.lastElementChild;
+  try {
+    const response = await fetch('{% url "tools:qa_agent_api" %}', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+      body: JSON.stringify({message, base_url: baseUrl.value.trim()})
+    });
+    const data = await response.json();
+    pending.remove();
+    add('QA Agent', data.success ? data.response : `失败：${data.error}`);
+  } catch (error) {
+    pending.remove();
+    add('QA Agent', '请求失败：QA Agent 服务未启动或网络不可达，请确认 127.0.0.1:8000 正在运行。');
+  }
+});
+</script>
+{% endblock %}
