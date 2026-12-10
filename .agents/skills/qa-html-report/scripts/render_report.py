@@ -493,8 +493,8 @@ def _inject(template: Path, doc: dict) -> str:
     html = template.read_text(encoding="utf-8")
     payload = json.dumps(doc, ensure_ascii=False, separators=(",", ":"))
     payload = payload.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
-    if "%%DATA_JSON%%" not in html or "%%DOC_TITLE%%" not in html:
-        raise ValueError("模板缺少 %%DATA_JSON%% / %%DOC_TITLE%% 占位符")
+    if html.count("%%DATA_JSON%%") != 1 or html.count("%%DOC_TITLE%%") != 1:
+        raise ValueError("模板必须且只能有 1 个 %%DATA_JSON%% 与 1 个 %%DOC_TITLE%% 占位符")
     return html.replace("%%DOC_TITLE%%", escape(doc["doc_title"])).replace("%%DATA_JSON%%", payload)
 
 

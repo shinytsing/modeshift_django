@@ -258,7 +258,17 @@ html[data-theme="dark"] .evi-txt pre{background:transparent;color:#c3cde2}
 <script id="__DATA__" type="application/json">%%DATA_JSON%%</script>
 <script>
 "use strict";
-const D = JSON.parse(document.getElementById('__DATA__').textContent);
+(function(){
+const __raw = document.getElementById('__DATA__').textContent.trim();
+if(__raw.indexOf('%%'+'DATA_JSON'+'%%') >= 0){
+  document.querySelector('.wrap').innerHTML = '<div class="card pad" style="margin-top:28px">'+
+    '<div style="font-size:17px;font-weight:700;margin-bottom:8px">报告模板（未注入数据）</div>'+
+    '<p class="dim" style="margin:0">这是 qa-html-report 的版式模板。请用 '+
+    '<code>render_report.py --out report.html</code> 注入 JUnit / Allure / 需求规格数据后，'+
+    '查看完整的 API / UI 测试报告。</p></div>';
+  return;
+}
+const D = JSON.parse(__raw);
 const $ = (s,r=document)=>r.querySelector(s);
 const $$ = (s,r=document)=>Array.from(r.querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -517,6 +527,7 @@ function openLightbox(src,cap){$('#lbImg').src=src;$('#lbCap').textContent=cap||
 $('#lbClose').onclick=()=>$('#lightbox').classList.remove('on');
 $('#lightbox').onclick=e=>{if(e.target.id==='lightbox')e.currentTarget.classList.remove('on')};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#lightbox').classList.remove('on')});
+})();
 </script>
 </body>
 </html>
