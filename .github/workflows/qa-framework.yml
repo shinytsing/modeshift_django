@@ -55,9 +55,15 @@ jobs:
           cache-dependency-path: qa_framework/requirements-test.txt
 
       # 只装让 django.setup() 能 import 全量 INSTALLED_APPS 的最小业务依赖。
-      # 不装 requirements.txt 全量：easyocr / grpc / pillow-heif 这类重包在 CI 上装不动，
-      # 而接口测试根本不需要它们。captcha / psutil 是 base.py 的 INSTALLED_APPS 与
+      # 不装 requirements.txt 全量：easyocr / torch / opencv 这类 GB 级重包接口测试用不到，
+      # 装进 CI 只会拖长流水线。captcha / psutil 是 base.py 的 INSTALLED_APPS 与
       # PerformanceMonitoringMiddleware 的硬依赖，漏了会直接 ModuleNotFoundError。
+      # playwright 只做 import 用（apps/tools/services/anti_detection_service.py 顶层 import），
+      # 不下载浏览器二进制，约几十 MB。
+      # 下面这批是 apps.tools 各模块在 URLConf 导入期的真实依赖（requests/bs4/yaml/reportlab/
+      # cryptography/fake_useragent/selenium/xmind/grpcio/pillow-heif 等）。缺任一项，
+      # 测试一 reverse() 就会在 collection 阶段 ModuleNotFoundError。
+      # 已验证：仅装本清单（无 torch/cv2/easyocr）的干净 venv 跑出 64 passed / 20 xfailed。
       - name: Install minimal app deps
         run: |
           python -m pip install --upgrade pip
@@ -68,7 +74,12 @@ jobs:
             "django-crispy-forms==2.1" "crispy-bootstrap5==0.7" \
             "django-filter==23.3" "channels==4.0.0" \
             "django-redis==5.4.0" "celery==5.3.4" "redis==5.0.1" \
-            "django-captcha==1.0.0" "Pillow==11.3.0" "psutil==7.0.0"
+            "django-captcha==1.0.0" "Pillow==11.3.0" "psutil==7.0.0" \
+            "playwright==1.40.0" \
+            "requests==2.31.0" "beautifulsoup4==4.13.5" "PyYAML>=6.0" \
+            "reportlab==4.0.7" "cryptography==45.0.7" "django-ratelimit==4.1.0" \
+            "pillow-heif==1.1.1" "selenium>=4.0.0" "xmind==1.2.0" "grpcio==1.74.0" \
+            "defusedxml" "qrcode" "aiofiles" "fake-useragent" "webdriver-manager" "numpy"
 
       # requirements-test.txt 第一行是 `-r ../requirements.txt`，会把上面的重包重新拉回来，
       # 所以这里逐条装测试依赖，不直接用 -r。
@@ -79,7 +90,8 @@ jobs:
             "pytest-xdist==3.6.1" "jsonschema==4.23.0" "factory-boy==3.3.1" \
             "responses==0.25.3"
 
-      # run.sh 里的 PYTHON 指向本机 .venv311，CI 上没有；用 PYTHON=python 覆盖。
+      # run.sh 默认用本机 .venv311，CI 上不存在，用 PYTHON 覆盖。
+      # run.sh 会把裸命令名按 PATH 解析成绝对路径再校验（裸名直接 [[ -x ]] 必然失败）。
       # 报告路径用绝对路径，因为 bootstrap.py 会把 CWD 切到临时目录。
       - name: Run API contract tests with coverage
         env:
