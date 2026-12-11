@@ -23,7 +23,7 @@ from apps.tools.services.testcase_pipeline import evaluate_case_document, evalua
 
 DEFAULT_BASE_URL = "http://127.0.0.1:8000"
 ARTIFACTS_DIRECTORY = PROJECT_ROOT / "qa" / "artifacts"
-REPORT_SCRIPT = PROJECT_ROOT / ".agents" / "skills" / "qa-html-report" / "scripts" / "render_report.py"
+REPORT_SCRIPT = PROJECT_ROOT / ".agents" / "qa-tools" / "qa-html-report" / "scripts" / "render_report.py"
 
 
 def reset_artifacts() -> None:
@@ -89,7 +89,7 @@ def generate_allure_report() -> None:
 def generate_html_report(base_url: str) -> None:
     """Render the detailed HTML report from the artifacts this run just produced.
 
-    The template lives in .agents/skills/qa-html-report/; this runner only points it at
+    The template lives in .agents/qa-tools/qa-html-report/; this runner only points it at
     fresh evidence. It is stdlib-only, so CI needs no extra dependency.
     """
     junit = ARTIFACTS_DIRECTORY / "junit.xml"
@@ -204,6 +204,17 @@ def main(arguments: list[str] | None = None) -> int:
             )
             if migration_result.returncode:
                 return migration_result.returncode
+            # 全新库 migrate 后食物表是空的，纯随机接口会返回 404「没有找到符合条件的食物」，
+            # 于是所有依赖真实推荐结果的 API / UI 用例集体失败（CI 上是这个表现）。
+            # 命令自带幂等判断：库里已有数据时直接跳过，本地开发库不受影响。
+            seed_result = subprocess.run(
+                [sys.executable, "manage.py", "ensure_food_library"],
+                cwd=PROJECT_ROOT,
+                env=environment,
+                check=False,
+            )
+            if seed_result.returncode:
+                print("WARNING: ensure_food_library failed; recommendation cases may fail on an empty food table.")
             server = subprocess.Popen(
                 [sys.executable, "manage.py", "runserver", f"{host}:{port}", "--noreload"],
                 cwd=PROJECT_ROOT,

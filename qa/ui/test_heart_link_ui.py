@@ -14,7 +14,6 @@ import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -54,27 +53,20 @@ def _delete_user(pk: int) -> None:
 
 
 def _age_pending_request(pk: int, minutes: int = 11) -> int:
-    """把该用户 pending 请求的创建时间改早，触发后端 10 分钟过期判定。"""
-    import os
+    """把该用户 pending 请求的创建时间改早，触发后端 10 分钟过期判定。
 
-    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.development")
-    import django
-    from django.apps import apps
-
-    if not apps.ready:
-        django.setup()
-
-    from django.db import connections
-    from django.utils import timezone
-
-    from apps.tools.models.chat_models import HeartLinkRequest
-
-    try:
-        return HeartLinkRequest.objects.filter(requester_id=pk, status="pending").update(
-            created_at=timezone.now() - timedelta(minutes=minutes)
-        )
-    finally:
-        connections.close_all()
+    必须走独立进程（qa/support/real_session.py）：本进程连接在跑过 django_db 用例后
+    已指向 test_xxx，进程内改的是测试库，服务端读真实库看不到，断言会变成 updated == 0。
+    ``django_db_blocker.unblock()`` 只解除访问限制，不改库名，挡不住这个问题。
+    """
+    updated = real_session.run_orm(
+        "from apps.tools.models.chat_models import HeartLinkRequest\n"
+        "from django.utils import timezone\n"
+        "from datetime import timedelta\n"
+        f"print(HeartLinkRequest.objects.filter(requester_id={int(pk)}, status='pending')"
+        f".update(created_at=timezone.now() - timedelta(minutes={int(minutes)})))\n"
+    )
+    return int(updated.strip() or 0)
 
 
 @pytest.fixture
