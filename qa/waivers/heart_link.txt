@@ -1,5 +1,25 @@
 # AC 覆盖豁免：heart_link 页（随 PR review，CI 直接读取）
 # 本文件是人写的决策记录，不由脚本生成。修改需走 PR。
-# 缺口 25 项：REQ-003-08, REQ-003-09, REQ-003-11, API-07, API-08, API-09, API-10, API-11, API-12, API-13, API-14, API-15, API-17, API-18, API-21, API-22, API-23, API-24, API-25, UI-01, UI-02, UI-03, UI-04, UI-05, UI-06
+# gaps: REQ-003-08,REQ-003-09,REQ-003-11,API-07,API-08,API-09,API-10,API-11,API-12,API-13,API-14,API-15,API-16,API-17,API-18,API-20,API-21,API-22,API-25,API-26,API-27,API-28,API-29,UI-01,UI-02,UI-03,UI-04,UI-05,UI-06
+#
+# 集合来源：已提交树的 inventory + 契约 + spec 重算（build_traceability, pre_execution）。
+# 缺口集合一旦变化，本文件必须逐项更新，否则门禁拒绝放行。
 
-RB1 REQ-003-08/09/11 聊天室消息端点 /tools/api/chat/<room_id>/{send,messages,participants}/ 的契约属聊天室页面 /tools/heart_link/chat/<room_id>/，本页静态契约不含；已由 qa/api/test_heart_link_api.py 双向消息 5 例 + 越权/结束房间用例覆盖，追溯留待聊天室页面单独编排。 RB2 API-08..API-15/API-17/API-18/API-21..API-24 base.html 基座端点（theme/music/next_song/upload_avatar/notifications/feature_recommendations），属基座与通知中心范围，不由心动链接页面功能承担，本页仅做可用性冒烟（GAP-2 3 条运行时有调用但非本页 fetch）。 RB3 API-06/API-07 数字匹配弹窗链路（四击隐藏入口 + 密码搜寻跳转 /tools/number-match/），由数字匹配页面单独编排，本页只用 REQ-003-14 验证跳转。 RB4 API-19/API-20/API-25 R9 同族端点派生的方法边界契约（GET create/cancel/number-match cancel），仅用于 405 与死链检查，无对应业务 AC。 RB5 UI-01..UI-06 页面级 UI 探针（主容器/几何组/文字截断/资源与 JS 异常/终态截图/网络错误可见），不绑定单一 AC，由第 4、6 步执行结果体现。
+RB1 聊天室消息端点：REQ-003-08/09/11 对应 /tools/api/chat/<room_id>/{send,messages,participants}/，
+属聊天室页面 /tools/heart_link/chat/<room_id>/，不在本页静态契约内；已由
+qa/api/test_heart_link_api.py 的双向消息 5 例 + 越权/结束房间用例覆盖，
+追溯留待聊天室页面单独编排。
+
+RB2 基座端点：API-07..API-18、API-20..API-22、API-25 多数来自 templates/base.html 的
+theme / music / notifications / upload_avatar / next_song / feature_recommendations 等
+全站基座脚本，被本页继承链带出，不是 heart_link 自身业务接口。
+本页只做可用性冒烟，不在本页 AC 范围内重复登记。
+
+RB3 URLConf 同族派生：API-26..API-29 由 R9 规则从 /tools/api/heart_link/ 同族端点派生，
+能追溯到 urls.py 注册路径，但无独立 AC 依据。人工确认属同族探测扩展，不单列需求。
+
+RB4 页面级 UI 契约：UI-01..UI-06 只做页面级渲染检查，按关联规则记为弱关联，不计入覆盖。
+这是矩阵口径，不是漏测：页面级 UI 检查不替代 AC 级断言，由第 4、6 步执行结果体现。
+
+RB5 本页 13 条 AC 中 10 条处于 pending_execution（pre_execution 阶段执行结果尚未产生），
+按口径不计入缺口；post_execution 阶段仍无 case_ids 的才记 partial。
