@@ -1,0 +1,32 @@
+# 页面 profile 示例：PDF 转换器（需要登录）
+# 用法：python scripts/run_audit.py --profile pdf_converter
+name: PDF 转换器
+url: /tools/pdf_converter/
+requires_auth: true
+
+# 主内容容器。注意模板里是 class="pdf-converter-modern"，不是 id。
+# 留空则自动探测 main / #app / .container / *container*
+main_container: ".pdf-converter-modern"
+
+ready:
+  # 全屏 loader：base.html 的 #pageLoader 在 DOMContentLoaded 后 1.5s 才隐藏
+  wait_until_hidden: ["#pageLoader"]
+  wait_until_visible: [".pdf-converter-modern"]
+
+# 不写 geometry_groups → 探针自动发现重复卡片组（本页会找到
+# .type-card-modern / .feature-card-modern / .stat-card-modern 等）。
+# 需要精确指定时才写，例如：
+# geometry_groups:
+#   转换类型卡片: ".type-card-modern"
+#   功能卡片: ".feature-card-modern"
+
+# 已知噪声：这些报错会被单独登记到报告「已知问题」，不算本次页面缺陷。
+# apps/content 已删除，但 base.html 仍在 fetch 这个接口，是历史死链。
+ignore_console:
+  - "content/api/announcements"
+  # 本地无外网时 font-awesome / bootstrap 的 CDN 会 ERR_CONNECTION_CLOSED，
+  # 属于环境问题不是页面缺陷；过滤后仍单列在「已知问题」。
+  - "cdnjs|jsdelivr"
+
+# 空 = 启用全部检查码。可只启用部分，如 [BLANK_SCREEN, ELEMENT_OVERLAP]
+checks: []

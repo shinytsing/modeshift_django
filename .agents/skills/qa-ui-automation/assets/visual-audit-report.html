@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>%%TITLE%%</title>
+<style>
+:root{
+  --bg:#f6f7f9;--panel:#fff;--panel2:#f0f2f5;--line:#e3e6ea;--ink:#1a1d21;--ink2:#4a5158;--mute:#7b838c;
+  --brand:#4f46e5;--ok:#0f9d58;--bad:#d92d20;--warn:#b54708;--info:#1570ef;--skip:#667085;
+  --ok-bg:#e8f5ee;--bad-bg:#fdecea;--warn-bg:#fffaeb;--info-bg:#eff4ff;--skip-bg:#f2f4f7;
+  --shadow:0 2px 12px rgba(16,24,40,.06);--mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+html[data-theme="dark"]{
+  --bg:#0e1116;--panel:#171b22;--panel2:#1e242d;--line:#2a323d;--ink:#e9edf2;--ink2:#b8c0ca;--mute:#8a94a0;
+  --brand:#8b83ff;--ok:#3ecf8e;--bad:#ff6b5e;--warn:#f6b34a;--info:#6ba8ff;--skip:#98a2b3;
+  --ok-bg:#12291f;--bad-bg:#2c1614;--warn-bg:#2a2110;--info-bg:#111f33;--skip-bg:#1c222b;
+  --shadow:0 2px 12px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:26px 22px 60px}
+.topbar{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-bottom:14px}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink2);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:12px}
+.btn:hover{border-color:var(--brand);color:var(--brand)}
+.hero{background:linear-gradient(120deg,var(--brand),#7c3aed);color:#fff;border-radius:18px;padding:26px 28px;box-shadow:var(--shadow)}
+.hero .eyebrow{font:700 10px/1 var(--mono);letter-spacing:.18em;opacity:.75}
+.hero h1{margin:9px 0 6px;font-size:25px;letter-spacing:.01em}
+.hero p{margin:0;opacity:.9;font-size:13px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.chip{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.22);border-radius:99px;padding:3px 11px;font-size:11px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:20px 0}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow)}
+.kpi .n{font:700 24px/1.2 var(--mono);letter-spacing:-.02em}
+.kpi .l{font-size:11px;color:var(--mute);margin-top:5px}
+.kpi.bad .n{color:var(--bad)}.kpi.warn .n{color:var(--warn)}.kpi.ok .n{color:var(--ok)}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:24px 0 18px}
+.tab{border:0;background:transparent;color:var(--mute);padding:9px 14px;cursor:pointer;font-size:13px;font-weight:600;border-bottom:2px solid transparent}
+.tab.active{color:var(--brand);border-bottom-color:var(--brand)}
+.tab .cnt{background:var(--skip-bg);color:var(--skip);border-radius:99px;padding:1px 7px;font-size:10px;margin-left:5px}
+.panel{display:none}.panel.active{display:block}
+.sec-title{font-size:15px;font-weight:700;margin:22px 0 12px;display:flex;align-items:center;gap:8px}
+.dim{color:var(--mute)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.pad{padding:18px 20px}
+.f{border-left:3px solid var(--line);background:var(--panel2);border-radius:0 10px 10px 0;padding:11px 14px;margin:9px 0}
+.f.critical{border-left-color:var(--bad);background:var(--bad-bg)}
+.f.warning{border-left-color:var(--warn);background:var(--warn-bg)}
+.f.info{border-left-color:var(--info);background:var(--info-bg)}
+.f .code{font:700 10.5px var(--mono);color:var(--mute);margin-right:8px}
+.f b{font-size:13px}
+.f .detail{font-size:12px;color:var(--ink2);margin-top:4px;white-space:pre-wrap;word-break:break-word}
+.pill{display:inline-flex;padding:2px 9px;border-radius:99px;font-size:10px;font-weight:700;white-space:nowrap}
+.p-critical{color:var(--bad);background:var(--bad-bg)}.p-warning{color:var(--warn);background:var(--warn-bg)}
+.p-info{color:var(--info);background:var(--info-bg)}.p-pass{color:var(--ok);background:var(--ok-bg)}
+.p-skip{color:var(--skip);background:var(--skip-bg)}
+.shot{width:100%;border:1px solid var(--line);border-radius:12px;display:block;cursor:zoom-in;background:var(--bg)}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl th{text-align:left;font-weight:650;color:var(--mute);font-size:11px;padding:9px 12px;border-bottom:1px solid var(--line)}
+.tbl td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl tr:last-child td{border-bottom:0}
+.mono{font-family:var(--mono);font-size:11px}
+.note{background:var(--info-bg);border:1px solid var(--line);border-radius:12px;padding:13px 16px;font-size:12px;margin-bottom:9px;color:var(--ink2)}
+.empty{padding:30px;text-align:center;color:var(--mute);font-size:13px}
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:99;flex-direction:column;gap:12px;padding:24px}
+#lb.on{display:flex}#lb img{max-width:94vw;max-height:84vh;border-radius:8px}#lb span{color:#fff;font-size:12px}
+.foot{margin-top:34px;color:var(--mute);font-size:11px;text-align:center}
+@media print{.topbar,.tabs{display:none}.panel{display:block!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar"><button class="btn" id="themeBtn">切换主题</button><button class="btn" onclick="window.print()">打印 / 存 PDF</button></div>
+  <div class="hero">
+    <div class="eyebrow">GENERIC UI VISUAL AUDIT</div>
+    <h1 id="heroTitle"></h1>
+    <p id="heroSub"></p>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="kpis" id="kpis"></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="panels"></div>
+  <div class="foot">自包含报告 · 截图内嵌 · 零外部依赖 · 由 ui-visual-audit 工具箱生成</div>
+</div>
+<div id="lb"><img id="lbImg" alt=""><span id="lbCap"></span></div>
+<script id="__DATA__" type="application/json">%%DATA%%</script>
+<script>
+"use strict";
+const el=document.getElementById('__DATA__');
+const raw=el.textContent;
+if(raw.indexOf('%%'+'DATA'+'%%')>=0){
+  document.querySelector('.wrap').innerHTML='<div class="empty" style="padding:80px 20px">'+
+    '<h2>报告模板（未注入数据）</h2><p>请用 run_audit.py 生成带数据的报告。</p></div>';
+}else{
+const D=JSON.parse(raw);
+const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SEV={critical:['致命','p-critical'],warning:['警告','p-warning'],info:['信息','p-info']};
+const sevPill=s=>{const x=SEV[s]||SEV.info;return '<span class="pill '+x[1]+'">'+x[0]+'</span>'};
+
+$('#heroTitle').textContent=D.profile.name+' · 视觉完整性验收';
+$('#heroSub').textContent='页面 '+D.profile.url+' · '+D.base_url+' · 生成于 '+D.generated_at;
+$('#chips').innerHTML=[D.login.method_label,'requires_auth='+D.profile.requires_auth,
+  '几何组 '+D.geometry_groups+' 个','引擎=确定性探针（零 VLM）'].map(c=>'<span class="chip">'+esc(c)+'</span>').join('');
+
+const scs=D.scenarios||[];
+const isInject=s=>(s.name||'').indexOf('反向注入')>=0;
+const normalScs=scs.filter(s=>!isInject(s));
+const injectScs=scs.filter(isInject);
+// 页面缺陷只统计正常态：注入态的异常是故意制造的探针自验收证据，不能混进 KPI
+const nf=normalScs.flatMap(s=>s.findings||[]);
+const inf=injectScs.flatMap(s=>s.findings||[]);
+const crit=nf.filter(f=>f.severity==='critical').length,warn=nf.filter(f=>f.severity==='warning').length;
+$('#kpis').innerHTML=[
+  [crit,crit,'致命异常',crit?'bad':'ok'],[warn,warn,'警告',warn?'warn':'ok'],
+  [scs.length,scs.length,'采集场景',''],[D.geometry_groups,D.geometry_groups,'几何组',''],
+  [D.self_test.length,D.self_test.length,'反向自验',''],
+  [D.known_issues.length,D.known_issues.length,'已知问题','']
+].map(([a,b,l,cls])=>'<div class="kpi '+cls+'"><div class="n">'+a+'</div><div class="l">'+esc(l)+'</div></div>').join('');
+
+const tabDefs=[
+  {id:'findings',label:'异常与结论',cnt:nf.length},
+  {id:'shots',label:'截图证据',cnt:scs.filter(s=>s.screenshot_b64).length},
+  {id:'geometry',label:'几何组',cnt:D.geometry_groups},
+  {id:'selftest',label:'反向自验收',cnt:D.self_test.length},
+  {id:'known',label:'已知问题 / 口径',cnt:D.known_issues.length}
+];
+$('#tabs').innerHTML=tabDefs.map((t,i)=>'<button class="tab'+(i===0?' active':'')+'" data-t="'+t.id+'">'+esc(t.label)+'<span class="cnt">'+t.cnt+'</span></button>').join('');
+$('#panels').innerHTML=tabDefs.map((t,i)=>'<div class="panel'+(i===0?' active':'')+'" id="'+t.id+'"></div>').join('');
+$('#tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;
+  $$('.tab').forEach(x=>x.classList.toggle('active',x===b));
+  $$('.panel').forEach(p=>p.classList.toggle('active',p.id===b.dataset.t));};
+
+// findings
+(function(){
+  let h='<div class="note"><b>口径</b>：本检查是确定性 DOM 几何 + 像素统计，零 VLM、结果可重复。'+
+    '坐标对齐 / 空间关系由这一层负责；VLM 对空间判断模糊，不用它判对齐。'+
+    '白名单过滤掉的报错不算缺陷，但会单列在「已知问题」。<br>'+
+    '<b>KPI 与本节只统计正常态</b>：反向注入场景是故意制造的坏状态，其异常属于探针'+
+    '自验收证据，不是页面缺陷，见「反向自验收」Tab 与下方折叠区。</div>';
+  const renderFindings=list=>list.map(f=>'<div class="f '+esc(f.severity)+'">'+
+    '<span class="code">'+esc(f.code)+'</span><b>'+esc(f.title)+'</b> '+sevPill(f.severity)+
+    '<div class="detail">'+esc(f.detail)+'</div></div>').join('');
+  if(!nf.length){h+='<div class="empty">正常态没有 findings。</div>';}
+  else{
+    h+=normalScs.map(s=>'<div class="sec-title">'+esc(s.name)+' <span class="dim" style="font-weight:400;font-size:12px">'+
+      esc(s.url)+' · 亮度均值 '+esc((s.pixel||{}).luma_mean)+' / 标准差 '+esc((s.pixel||{}).luma_stddev)+'</span></div>'+
+      renderFindings(s.findings||[])).join('');
+  }
+  if(inf.length){
+    h+='<details class="card pad" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">'+
+      '反向注入场景检出的异常（故意制造，共 '+inf.length+' 条，仅作自验收证据）</summary>'+
+      injectScs.map(s=>'<div class="sec-title">'+esc(s.name)+'</div>'+renderFindings(s.findings||[])).join('')+
+      '</details>';
+  }
+  $('#findings').innerHTML=h;
+})();
+
+// shots
+(function(){
+  const list=scs.filter(s=>s.screenshot_b64);
+  $('#shots').innerHTML=list.length?list.map(s=>'<div class="sec-title">'+esc(s.name)+'</div>'+
+    '<img class="shot" src="data:image/png;base64,'+s.screenshot_b64+'" alt="'+esc(s.name)+'" data-cap="'+esc(s.name)+'">').join(''):
+    '<div class="empty">没有截图。</div>';
+})();
+
+// geometry
+(function(){
+  const rows=[];
+  normalScs.forEach(s=>Object.entries((s.snapshot||{}).groups||{}).forEach(([n,g])=>{
+    const items=g.items||[];const ws=items.map(i=>i.w),hs=items.map(i=>i.h);
+    rows.push([s.name,n,items.length,ws.length?Math.round(Math.min(...ws))+'~'+Math.round(Math.max(...ws)):'—',
+      hs.length?Math.round(Math.min(...hs))+'~'+Math.round(Math.max(...hs)):'—',
+      items.filter(i=>i.outsideParent||i.outsideViewport).length]);
+  }));
+  $('#geometry').innerHTML=rows.length?'<div class="card pad"><table class="tbl"><thead><tr><th>场景</th><th>几何组</th><th>卡片数</th><th>宽度范围 px</th><th>高度范围 px</th><th>越界</th></tr></thead><tbody>'+
+    rows.map(r=>'<tr>'+r.map((c,i)=>'<td'+(i>1?' class="mono"':'')+'>'+esc(c)+'</td>').join('')+'</tr>').join('')+
+    '</tbody></table></div><div class="note" style="margin-top:12px">仅列正常态几何组（与 Tab 计数一致）。未指定 geometry_groups 时，这些组由探针自动发现：同 tag+class、同父容器、3~24 个、尺寸合理的重复元素。</div>':
+    '<div class="empty">没有几何组。</div>';
+})();
+
+// self test
+(function(){
+  $('#selftest').innerHTML=D.self_test.length?'<div class="card pad"><table class="tbl"><thead><tr><th>注入</th><th>期望异常码</th><th>实际命中</th><th>结果</th><th>实到的异常码</th></tr></thead><tbody>'+
+    D.self_test.map(t=>'<tr><td>'+esc(t.kind)+'</td><td class="mono">'+esc(t.expected)+'</td><td class="mono">'+esc(t.hit||'—')+'</td>'+
+      '<td>'+(t.ok?'<span class="pill p-pass">通过</span>':'<span class="pill p-critical">未通过</span>')+'</td>'+
+      '<td class="mono dim">'+esc((t.codes||[]).join(', '))+'</td></tr>').join('')+'</tbody></table></div>':
+    '<div class="empty">本次未跑反向自验收（加 --self-test 启用）。</div>';
+})();
+
+// known issues
+(function(){
+  let h='<div class="note"><b>已知问题口径</b>：命中 profile.ignore_console 的报错不会被当作本次页面缺陷，'+
+    '但必须原样列出来，避免"白名单把问题藏起来"。这些应单独排期修复。</div>';
+  h+=D.known_issues.length?D.known_issues.map(k=>'<div class="f warning"><span class="code">'+esc(k.kind)+'</span>'+
+    '<b>'+k.count+' 条被白名单过滤</b><div class="detail">'+esc((k.samples||[]).join('\n'))+
+    '\n原因：'+esc(k.reason)+'</div></div>').join(''):'<div class="empty">本次没有报错命中白名单（页面未触发已知问题）。</div>';
+  h+='<div class="sec-title">profile 已配置的白名单规则 <span class="dim" style="font-weight:400;font-size:12px">（本次命中 '+
+     D.known_issues.reduce((a,k)=>a+k.count,0)+' 条）</span></div>';
+  h+=(D.ignore_rules||[]).length?'<div class="card pad"><table class="tbl"><tbody>'+
+    D.ignore_rules.map((r,i)=>'<tr><td class="mono" style="width:40px">'+(i+1)+'</td><td class="mono">'+esc(r)+'</td></tr>').join('')+
+    '</tbody></table></div>':'<div class="empty">该 profile 未配置白名单。</div>';
+  h+='<div class="sec-title">环境与登录</div><div class="card pad"><table class="tbl"><tbody>'+
+    [['登录方式',D.login.method_label],['账号',D.login.username],['浏览器',D.browser],
+     ['BASE_URL',D.base_url],['profile 文件',D.profile_file],['渲染引擎','deterministic-playwright (Pillow + DOM rect)']]
+     .map(([k,v])=>'<tr><td class="dim" style="width:200px">'+esc(k)+'</td><td class="mono">'+esc(v)+'</td></tr>').join('')+
+    '</tbody></table></div>';
+  $('#known').innerHTML=h;
+})();
+
+// lightbox
+$$('.shot').forEach(im=>im.onclick=()=>{$('#lbImg').src=im.src;$('#lbCap').textContent=im.dataset.cap;$('#lb').classList.add('on')});
+$('#lb').onclick=e=>{if(e.target.id==='lb')$('#lb').classList.remove('on')};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#lb').classList.remove('on')});
+$('#themeBtn').onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark'};
+}
+</script>
+</body>
+</html>

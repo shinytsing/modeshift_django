@@ -1,0 +1,17 @@
+# 页面 profile：心动链接（/tools/heart_link/）
+# 供 qa-ui-automation 的 run_audit.py 单页独立验收使用，
+# 报告版式取 assets/visual-audit-report.html（截图以 base64 内嵌）。
+name: 心动链接
+url: /tools/heart_link/
+requires_auth: true
+main_container: ".heart-link-card"
+
+ready:
+  wait_until_hidden: []
+  wait_until_visible: [".heart-link-card"]
+
+# 页面结构由探针自动发现几何组，不写死卡片选择器
+geometry_groups: {}
+
+ignore_console: []
+checks: []

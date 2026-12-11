@@ -1,0 +1,23 @@
+# 页面 profile 示例：食物随机选择器（复用已有 UI 用例的页面）
+# 验证同一套通用探针能换页面直接跑，不需要改代码。
+name: 食物随机选择器
+url: /tools/food_randomizer/
+requires_auth: true
+main_container: ".food-randomizer-container"
+
+ready:
+  wait_until_hidden: ["#pageLoader"]
+  wait_until_visible: [".food-randomizer-container"]
+
+# 这个页面结构已知，显式指定几何组；留空也能靠自动发现跑通
+geometry_groups:
+  餐种卡片: ".meal-option"
+  心情卡片: ".mood-option"
+  菜系卡片: ".cuisine-option"
+  价格卡片: ".price-option"
+  饮食禁忌卡片: ".restriction-option"
+
+ignore_console:
+  - "content/api/announcements"
+
+checks: []
