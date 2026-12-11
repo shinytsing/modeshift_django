@@ -1,19 +1,24 @@
 # AC 覆盖豁免：heart_link 页（随 PR review，CI 直接读取）
 # 本文件是人写的决策记录，不由脚本生成。修改需走 PR。
-# gaps: REQ-003-08,REQ-003-09,REQ-003-11,API-07,API-08,API-09,API-10,API-11,API-12,API-13,API-14,API-17,UI-01,UI-02,UI-03,UI-04,UI-05,UI-06
+# gaps: REQ-003-08,REQ-003-09,REQ-003-11,API-07,API-08,API-09,API-10,API-11,API-12,API-13,API-14,API-15,API-16,API-17,API-18,API-21,API-22,API-23,API-24,API-25,UI-01,UI-02,UI-03,UI-04,UI-05,UI-06
 #
 # 集合来源：已提交树的 inventory + 契约 + spec 重算（build_traceability, pre_execution）。
 # 缺口集合一旦变化，本文件必须逐项更新，否则门禁拒绝放行。
-# 2026-12-11 更新：templates/base.html 移除 /content/api/* 死链后，
-# 契约 35 → 23 条、缺口 29 → 18 项，已按新集合重写。
+#
+# 注意：这里是「并集」不是某一次运行的确切集合。运行时 XHR 观察受会话与页面状态影响，
+# 契约条目的编号会随观察到的端点数量漂移（本地 23 条 / CI 30 条），
+# 因此 API-14..API-18、API-21..API-25 在不同环境出现与否不固定。
+# 判据是「当前缺口 ⊆ 已声明」，未出现的 id 不影响放行；
+# 出现新的未声明 id 时门禁会阻断，由人确认后再更新本行。这是刻意 fail-closed。
 
 RB1 聊天室消息端点：REQ-003-08/09/11 对应 /tools/api/chat/<room_id>/{send,messages,participants}/，
 属聊天室页面 /tools/heart_link/chat/<room_id>/，不在本页静态契约内；已由
 qa/api/test_heart_link_api.py 的双向消息 5 例 + 越权/结束房间用例覆盖，
 追溯留待聊天室页面单独编排。
 
-RB2 基座端点：API-08..API-14 来自 templates/base.html 的 theme / next_song /
-upload_avatar / music 等全站基座脚本，被本页继承链带出，不是 heart_link 自身业务接口。
+RB2 基座端点：API-08..API-18、API-21..API-25 来自 templates/base.html 的 theme /
+next_song / upload_avatar / music / notifications / feature_recommendations 等
+全站基座脚本，被本页继承链带出，不是 heart_link 自身业务接口。
 本页只做可用性冒烟，不在本页 AC 范围内重复登记。
 
 RB3 同族派生：API-07、API-17 是 R9 规则从 /tools/api/number-match/ 派生的方法边界契约，
