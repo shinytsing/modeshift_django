@@ -20,7 +20,10 @@ jobs:
   qa:
     name: API contracts and UI smoke
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 15 分钟在格式化门禁修好后才够用：此前 black 步骤先失败，全量套件根本没跑完过。
+    # 实测 qa/api + qa/ui 全量约 11.5 分钟，加依赖安装 3 分钟已贴到 15 分钟上限，
+    # 超时会被判 cancelled 而不是 failure，容易误读成并发取消。
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
