@@ -6,6 +6,7 @@ CLI 与 pytest 各自复制一份是历史包袱。现在只有这一份实现�
   - CLI：run_api_contract.py 变成薄壳，import 本模块
 返回的 dict 与原 api-results.json 的 case 结构逐字段兼容，报告/追溯不用改。
 """
+
 from __future__ import annotations
 
 import importlib.util
@@ -132,9 +133,7 @@ def probe(client, entry: dict, conversion_type: str | None = None) -> dict:
                 data[name] = value
             if conversion_type:
                 data["type"] = conversion_type
-            data["file"] = SimpleUploadedFile(
-                "probe.pdf", probe_pdf(), content_type="application/pdf"
-            )
+            data["file"] = SimpleUploadedFile("probe.pdf", probe_pdf(), content_type="application/pdf")
             response = client.post(path, data)
             probe_kind = f"multipart:{conversion_type or 'default'}"
         else:
@@ -217,11 +216,7 @@ def probe_mutation(client, entry: dict, mut: dict) -> dict:
         with atomic_ctx:
             if where == "get":
                 url = f"{path}?{urlencode({param: value})}"
-                response = (
-                    client.get(url)
-                    if method == "GET"
-                    else client.post(url, data={}, content_type="application/json")
-                )
+                response = client.get(url) if method == "GET" else client.post(url, data={}, content_type="application/json")
                 kind = "query-param"
             else:
                 payload = json.dumps({param: value}, ensure_ascii=False)
@@ -280,9 +275,7 @@ def probe_mutation(client, entry: dict, mut: dict) -> dict:
     if leaks and verdict == VERDICT_DEFECT:
         case["detail"] += "；响应同时泄露内部异常：" + ", ".join(leaks[:3])
         case["fix"] += (
-            " 另：该响应把异常原文回传了客户端（"
-            + ", ".join(leaks[:2])
-            + "），按 R8 改为通用文案 + 服务端 logger.exception。"
+            " 另：该响应把异常原文回传了客户端（" + ", ".join(leaks[:2]) + "），按 R8 改为通用文案 + 服务端 logger.exception。"
         )
         case["rules"] = sorted(set(case["rules"] + ["R8"]))
     return case

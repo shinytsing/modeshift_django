@@ -17,6 +17,7 @@
     PASS → passed，WARN → passed + 警告（结果 JSON 保留 WARN），
     FAIL → failed（真缺陷必须红），SKIP → skipped 并写原因。
 """
+
 from __future__ import annotations
 
 import json
@@ -145,9 +146,7 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     """契约目录缺失 / 服务不可达时整层明确 skip，不留「0 用例也绿」的假象。"""
     directory = _meta(config)["dir"]
-    missing = pytest.mark.skip(
-        reason="缺少 --contract-dir（或 QA_CONTRACT_DIR）：没有契约就没有可执行用例"
-    )
+    missing = pytest.mark.skip(reason="缺少 --contract-dir（或 QA_CONTRACT_DIR）：没有契约就没有可执行用例")
     api_items = [i for i in items if i.get_closest_marker("contract_api")]
     ui_items = [i for i in items if i.get_closest_marker("contract_ui")]
     if directory is None or not directory.is_dir():
@@ -359,10 +358,7 @@ def _real_db_session() -> tuple[int, str]:
 
 
 def _delete_user(pk: int) -> None:
-    _manage_shell(
-        "from django.contrib.auth import get_user_model\n"
-        f"get_user_model().objects.filter(pk={pk}).delete()\n"
-    )
+    _manage_shell("from django.contrib.auth import get_user_model\n" f"get_user_model().objects.filter(pk={pk}).delete()\n")
 
 
 # ---------------------------------------------------------------- 结果落盘
@@ -387,9 +383,7 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
             "mutation_cases": ledger.api_mutations,
             "defects": defects,
             "dependency_findings": [
-                {**c["dependency_finding"], "case": c.get("name", "")}
-                for c in ledger.api_cases
-                if c.get("dependency_finding")
+                {**c["dependency_finding"], "case": c.get("name", "")} for c in ledger.api_cases if c.get("dependency_finding")
             ],
             "invalid_contract_ids": [],
             "summary": {
@@ -403,9 +397,7 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
                 "silent_accepts": sum(1 for c in ledger.api_mutations if c.get("code") == "SILENT_ACCEPT"),
             },
         }
-        (directory / "api-results.json").write_text(
-            json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+        (directory / "api-results.json").write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
     if ledger.ui_cases:
         state = getattr(config, "qa_contract_ui_state", None)
         doc = {
@@ -433,15 +425,11 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
             doc["probe_findings"] = state.probe_findings
             doc["snapshot"] = {
                 "clippedText": state.clipped,
-                "discoveredGroupCount": (state.probe_doc.get("snapshot") or {}).get(
-                    "discoveredGroupCount"
-                ),
+                "discoveredGroupCount": (state.probe_doc.get("snapshot") or {}).get("discoveredGroupCount"),
             }
             doc["selector_checks"] = state.selector_checks
             doc["screenshot"] = state.probe_doc.get("screenshot") or ""
-        (directory / "ui-results.json").write_text(
-            json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+        (directory / "ui-results.json").write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 __all__ = [

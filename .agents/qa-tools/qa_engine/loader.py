@@ -6,6 +6,7 @@
 
 INVALID 契约（依据不成立）不派生用例，按契约自检结论单列，与旧脚本口径一致。
 """
+
 from __future__ import annotations
 
 import json

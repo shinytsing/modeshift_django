@@ -6,6 +6,7 @@
      否则退回契约里的自动发现值——自动发现常选中背景层（如 #particles）。
   2. 探针结果由调用方传入的 page/context 复用，pytest 里一个模块只渲染一次。
 """
+
 from __future__ import annotations
 
 import sys
@@ -210,9 +211,7 @@ class ProbeState:
         shots.mkdir(parents=True, exist_ok=True)
         page.goto(base_url.rstrip("/") + page_path, wait_until="domcontentloaded", timeout=60000)
         stable, signature, samples = wait_layout_stable(page)
-        probe_doc = probe.run_probe(
-            page, profile, diagnostics, screenshot_path=shots / "ui-terminal.png"
-        ).to_dict()
+        probe_doc = probe.run_probe(page, profile, diagnostics, screenshot_path=shots / "ui-terminal.png").to_dict()
 
         # 主容器以 profile 为准：契约自动发现常选中背景层（如 #particles），
         # 用它判断「页面是否白屏」等于没判。
@@ -242,9 +241,7 @@ class ProbeState:
                 clipped.append(item)
                 known.add(item.get("selector"))
 
-        interaction_entry = next(
-            (e for e in entries if e.get("check") == "network_error_visible"), None
-        )
+        interaction_entry = next((e for e in entries if e.get("check") == "network_error_visible"), None)
         interaction = (
             probe_interaction(context, interaction_entry, base_url.rstrip("/") + page_path, shots)
             if interaction_entry
@@ -292,13 +289,10 @@ class ProbeState:
         elif check == "text_clipped":
             verdict = VERDICT_WARN if self.clipped else VERDICT_PASS
             detail = (
-                f"契约期望 0 处截断，实测 {len(self.clipped)} 处（非致命，已在报告单列）"
-                if self.clipped
-                else "无文字截断"
+                f"契约期望 0 处截断，实测 {len(self.clipped)} 处（非致命，已在报告单列）" if self.clipped else "无文字截断"
             )
             evidence = "; ".join(
-                f"{c['selector']} scrollWidth={c['scrollWidth']}>clientWidth={c['clientWidth']}"
-                for c in self.clipped[:4]
+                f"{c['selector']} scrollWidth={c['scrollWidth']}>clientWidth={c['clientWidth']}" for c in self.clipped[:4]
             )
         elif check == "broken_image_and_js":
             bad = sorted(codes & JS_CODES)

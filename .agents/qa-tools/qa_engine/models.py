@@ -3,6 +3,7 @@
 只放结构与判定常量，不放执行逻辑。判决口径集中在 VERDICTS，
 pytest 结果映射（PASS/WARN/FAIL/SKIP → passed/warned/failed/skipped）由 plugin 负责。
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
