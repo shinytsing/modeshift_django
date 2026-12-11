@@ -17,15 +17,23 @@
    等到状态语义就绪，再截图；``capture`` 内部等字体加载 + 两帧绘制，
    避免"点击后立刻拍"拍到半渲染 / 动画中间态。
 
-3. **失败瞬间证据**。失败时额外附上控制台错误、失败请求、页面可见文本、
-   错误横幅文本，让"肉眼可见的错误"有文字佐证。
+3. **失败证据要能自解释**。不在断言刚抛出时拍「失败瞬间」的裸图 —— 那张图
+   看不出为什么报错。失败时先把失败原因、页面提示、控制台错误、未捕获异常、
+   失败请求、URL/Title 汇总成页面内可见的诊断面板，等面板可见且字体/两帧绘制
+   收敛后再截图，并**保存为 PNG 文件**（同名 .txt 存完整诊断文本）。
+   人打开截图就能直接读出报错原因，不需要翻堆栈。
 """
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 import allure
 import pytest
 from playwright.sync_api import Page
+
+FAILURE_EVIDENCE_DIR = Path(__file__).resolve().parents[2] / "qa" / "artifacts" / "failure-evidence"
 
 # JPEG 质量。55 在报告里看文字和布局足够，体积约为 PNG 的 1/8~1/12。
 _JPEG_QUALITY = 55
@@ -78,6 +86,47 @@ _SETTLE_JS = r"""
     done();
   }
 })
+"""
+
+
+# 失败诊断面板：把「为什么报错」写进页面本身，截图才能自解释。
+# 仅测试期注入，不改产品代码；面板内容来自 pytest 报告与浏览器事件。
+_FAILURE_PANEL_JS = r"""
+([sections]) => {
+  let el = document.getElementById('qa-failure-report');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'qa-failure-report';
+    el.setAttribute('role', 'alert');
+    el.style.cssText = [
+      'position:fixed','top:0','left:0','right:0','z-index:2147483647',
+      'box-sizing:border-box','max-height:82vh','overflow:auto',
+      'padding:16px 22px 20px','background:rgba(18,18,24,0.96)','color:#fff',
+      'border-bottom:6px solid #b42318',
+      'font:600 15px/1.55 -apple-system,BlinkMacSystemFont,PingFang SC,monospace',
+      'white-space:pre-wrap','text-align:left','box-shadow:0 10px 40px rgba(0,0,0,.5)'
+    ].join(';');
+    (document.body || document.documentElement).appendChild(el);
+  }
+  const title = document.createElement('div');
+  title.textContent = '【测试失败诊断 · 为什么报错】';
+  title.style.cssText = 'font:800 20px/1.4 -apple-system,PingFang SC,sans-serif;color:#ff9b8a;margin-bottom:10px';
+  el.appendChild(title);
+  sections.forEach(([label, text]) => {
+    if (!text) return;
+    const block = document.createElement('div');
+    block.style.cssText = 'margin-bottom:10px';
+    const head = document.createElement('div');
+    head.textContent = label;
+    head.style.cssText = 'color:#ffd48a;font:700 15px/1.4 -apple-system,PingFang SC,sans-serif';
+    const body = document.createElement('div');
+    body.textContent = String(text);
+    body.style.cssText = 'color:#f2f4f7;white-space:pre-wrap;word-break:break-word';
+    block.appendChild(head); block.appendChild(body); el.appendChild(block);
+  });
+  el.style.display = 'block';
+  el.scrollTop = 0;
+}
 """
 
 
@@ -203,6 +252,99 @@ def _attach_diagnostics(page: Page, diag: dict) -> None:
         )
 
 
+def _failure_reason(report) -> str:
+    """从 pytest 报告里取出能解释「为什么失败」的关键行（含 E 断言行）。"""
+    text = str(report.longrepr)
+    lines = [line.rstrip() for line in text.splitlines() if line.strip()]
+    return "\n".join(lines[-25:])[:2500]
+
+
+def _page_error_text(page: Page) -> str:
+    """页面内已经可见的错误提示（通知、alert 镜像、缺陷横幅）。"""
+    chunks: list[str] = []
+    try:
+        for selector in (".notification", ".notification-content", "#qa-error-mirror", "#qa-defect-mirror"):
+            for text in page.locator(selector).all_inner_texts():
+                if text.strip():
+                    chunks.append(text.strip())
+        chunks.extend(str(a) for a in page.evaluate("window.__qaAlerts || []"))
+    except Exception:
+        pass
+    return "\n".join(dict.fromkeys(chunks))[:1200]
+
+
+def _page_buttons_and_text(page: Page) -> tuple[str, str]:
+    """当前页面真实可见的按钮与文本 —— 用来解释「定位器为什么找不到」。"""
+    try:
+        buttons = [t.strip() for t in page.get_by_role("button").all_inner_texts() if t.strip()]
+        text = page.evaluate("document.body ? document.body.innerText.slice(0,600) : ''")
+        return " | ".join(buttons[:40])[:800], str(text)[:800]
+    except Exception:
+        return "", ""
+
+
+def _capture_failure_evidence(page: Page, item: pytest.Item, reason: str, diag: dict) -> Path:
+    """把失败原因渲染成页面内可见面板，等稳定后截图并保存为文件。
+
+    关键差异：不是在断言刚抛出的瞬间拍裸图，而是等「为什么报错」已经完整
+    呈现在画面里再拍。人打开 PNG 就能直接读出原因。
+    """
+    diag = diag or {}
+    buttons, visible_text = _page_buttons_and_text(page)
+    sections = [
+        ("失败原因（pytest 断言/异常）", reason),
+        ("页面位置", f"用例: {item.name}\nURL: {page.url}\nTitle: {page.title()}"),
+        ("当前页面真实可见的按钮", buttons or "（当前页面没有 <button> 元素）"),
+        ("页面内可见的错误提示", _page_error_text(page)),
+        ("控制台 error", "\n".join(diag.get("console", [])[:20])),
+        ("未捕获页面异常", "\n".join(diag.get("pageerror", [])[:20])),
+        ("失败请求", "\n".join(diag.get("requestfailed", [])[:20])),
+        ("页面可见文本（前 600 字）", visible_text),
+    ]
+    full_text = "\n\n".join(f"[{label}]\n{text}" for label, text in sections if text)
+    try:
+        page.evaluate(_FAILURE_PANEL_JS, [[[label, text] for label, text in sections if text]])
+        page.locator("#qa-failure-report").wait_for(state="visible", timeout=3000)
+        page.evaluate(_SETTLE_JS)
+    except Exception:
+        pass  # 页面已崩溃时仍要留下文字诊断，不让二次异常掩盖真实失败
+
+    safe_name = re.sub(r"[^0-9A-Za-z\u4e00-\u9fff._-]+", "_", item.name)[:120]
+    FAILURE_EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
+    png_path = FAILURE_EVIDENCE_DIR / f"{safe_name}.png"
+    txt_path = FAILURE_EVIDENCE_DIR / f"{safe_name}.txt"
+    txt_path.write_text(full_text, encoding="utf-8")
+    try:
+        shot = page.screenshot(full_page=False, type="png")
+        png_path.write_bytes(shot)
+        allure.attach(shot, name="失败原因可见截图（保存为 PNG）", attachment_type=allure.attachment_type.PNG)
+    except Exception:
+        pass
+    allure.attach(full_text, name="失败诊断全文（含报错原因）", attachment_type=allure.attachment_type.TEXT)
+    return png_path
+
+
+def _capture_known_defect(page: Page, item: pytest.Item) -> Path:
+    """已知缺陷用例（xfail）的证据：只拍页面本身，保留 show_defect 横幅。
+
+    不用完整诊断面板，否则面板会盖住缺陷现象，截图反而看不到问题在哪。
+    """
+    try:
+        page.evaluate(_SETTLE_JS)
+    except Exception:
+        pass
+    safe_name = re.sub(r"[^0-9A-Za-z\u4e00-\u9fff._-]+", "_", item.name)[:120]
+    FAILURE_EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
+    png_path = FAILURE_EVIDENCE_DIR / f"{safe_name}.png"
+    try:
+        shot = page.screenshot(full_page=False, type="png")
+        png_path.write_bytes(shot)
+        allure.attach(shot, name="已知缺陷现象截图", attachment_type=allure.attachment_type.PNG)
+    except Exception:
+        pass
+    return png_path
+
+
 @pytest.fixture
 def evidence(page: Page) -> Evidence:
     return Evidence(page)
@@ -242,10 +384,16 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]):
     if report.passed:
         _capture(page, "用例结束时的最终状态")
     elif report.failed:
-        allure.attach(
-            str(report.longrepr),
-            name="失败详情",
-            attachment_type=allure.attachment_type.TEXT,
-        )
-        _attach_diagnostics(page, getattr(item, "qa_diagnostics", {}))
-        _capture(page, "失败瞬间的页面状态（错误可见）")
+        reason = _failure_reason(report)
+        diag = getattr(item, "qa_diagnostics", {})
+        allure.attach(str(report.longrepr), name="失败详情", attachment_type=allure.attachment_type.TEXT)
+        _attach_diagnostics(page, diag)
+        if item.get_closest_marker("xfail") is not None:
+            # 记录已知缺陷的用例：诊断面板会盖住页面，反而看不到缺陷现象。
+            # 这类用例自己用 evidence.show_defect() 在页面底部留一条横幅，这里只截图。
+            png = _capture_known_defect(page, item)
+            allure.attach(reason, name="已知缺陷成因", attachment_type=allure.attachment_type.TEXT)
+            print(f"\n[已知缺陷证据] {item.name}\n  截图: {png}")
+            return
+        png = _capture_failure_evidence(page, item, reason, diag)
+        print(f"\n[失败证据] {item.name}\n  截图(含报错原因): {png}\n  诊断文本: {png.with_suffix('.txt')}")
