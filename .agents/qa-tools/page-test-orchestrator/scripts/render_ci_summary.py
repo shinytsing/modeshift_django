@@ -97,8 +97,15 @@ def main() -> int:
         return 2
 
     if not directory.is_dir():
-        print(f"[summary] 产物目录不存在：{directory}", file=sys.stderr)
-        return 1
+        # 摘要是留痕，不是门禁：目录没产出也要写出「未产出」，但不能因此让 job 再红一次。
+        text = render(directory)
+        if args.summary_file:
+            with open(args.summary_file, "a", encoding="utf-8") as fh:
+                fh.write(text)
+        else:
+            sys.stdout.write(text)
+        print(f"[summary] 产物目录不存在：{directory}（已按未产出记录）", file=sys.stderr)
+        return 0
     text = render(directory)
     if args.summary_file:
         with open(args.summary_file, "a", encoding="utf-8") as fh:
