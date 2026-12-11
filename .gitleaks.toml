@@ -1,0 +1,20 @@
+# gitleaks 配置：在默认规则基础上只加一条路径级白名单。
+#
+# qa/baselines/<slug>/inputs-fingerprint.json 是契约新鲜度基线，
+# 内容就是「源文件路径 → sha256」的映射。形如
+#   "contract-api.yaml": "2da462052ad38ce6a09db0b603c29a692e4b53e8..."
+# 键名含 api、值是高熵十六进制，必然命中 generic-api-key。
+# 这不是凭据，是确定性指纹；只放行这一个文件名，其余规则照常生效。
+
+[extend]
+useDefault = true
+
+# gitleaks v8.19+ 用 [[allowlists]]；旧版用 [allowlist]。两种写法同时保留，
+# 避免 action 拉到的二进制版本不同导致白名单静默失效。
+[allowlist]
+description = "契约基线指纹是路径到 sha256 的映射，不是凭据"
+paths = ['''qa/baselines/.*/inputs-fingerprint\.json$''']
+
+[[allowlists]]
+description = "契约基线指纹是路径到 sha256 的映射，不是凭据"
+paths = ['''qa/baselines/.*/inputs-fingerprint\.json$''']
