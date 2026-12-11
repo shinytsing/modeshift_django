@@ -3069,7 +3069,7 @@
             // 仅在用户登录且是 home 页时显示公告弹窗
             {% if request.path == '/' %}
                 {% if user.is_authenticated %}
-                loadAnnouncements();
+                // loadAnnouncements() 已随 apps/content 下线移除
                 {% endif %}
             {% endif %}
             
@@ -3552,23 +3552,20 @@
         });
     }
     
+    // apps/content 应用已下线：公告 / 建议 / 媒体上传 / 反馈均无后端端点。
+    // 保留前端函数入口，统一给出明确提示，不再发出 404 死链请求。
+    function contentFeatureUnavailable(feature) {
+        if (typeof showNotification === 'function') {
+            showNotification(feature + '功能已下线，暂不可用', 'warning');
+        }
+        return false;
+    }
+
     // 公告相关函数
     function loadAnnouncements() {
-        fetch('/content/api/announcements/')
-            .then(response => response.json())
-            .then(data => {
-                if (data.success && data.announcements.length > 0) {
-                    // 过滤出需要弹窗显示的公告
-                    const popupAnnouncements = data.announcements.filter(a => a.is_popup);
-                    if (popupAnnouncements.length > 0) {
-                        showAnnouncementPopup(popupAnnouncements);
-                    }
-                }
-            })
-            .catch(error => {
-                // 加载公告失败
-            });
-    }
+    // apps/content 已下线：公告接口不存在，静默跳过，避免 onload 产生 404。
+    return;
+}
     
     function showAnnouncementPopup(announcements) {
         const overlay = document.getElementById('announcement-overlay');
@@ -3763,195 +3760,8 @@
 
     // 显示建议界面 - 极客风格
     function showSuggestions() {
-            // 先获取现有建议
-            fetch('/content/api/suggestions/')
-                .then(response => response.json())
-                .then(data => {
-                    let suggestionsHtml = `
-                        <div style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(10, 14, 23, 0.95); z-index: 10000; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(10px);">
-                            <div style="background: linear-gradient(135deg, rgba(26,31,46,0.95) 0%, rgba(0,255,231,0.1) 100%); border: 1px solid rgba(0, 255, 231, 0.2); border-radius: 16px; box-shadow: 0 8px 32px rgba(0,0,0,0.6); backdrop-filter: blur(10px); padding: 30px; max-width: 900px; max-height: 85vh; overflow-y: auto; width: 95%; position: relative;">
-                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; border-bottom: 1px solid rgba(0, 255, 231, 0.2); padding-bottom: 15px;">
-                                    <h3 style="color: #00ffe7; margin: 0; font-family: 'JetBrains Mono', monospace; font-weight: 700; text-shadow: 0 0 10px rgba(0, 255, 231, 0.5);">
-                                        <i class="fas fa-lightbulb" style="color: #00ffe7; margin-right: 10px;"></i> 我的建议
-                                    </h3>
-                                    <button onclick="closeSuggestions()" style="background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); color: #ffffff; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-family: 'JetBrains Mono', monospace; font-size: 12px; transition: all 0.3s ease; display: flex; align-items: center; gap: 5px;">
-                                        <i class="fas fa-times"></i> 关闭
-                                    </button>
-                                </div>
-                                
-                                <!-- Tab导航 -->
-                                <div style="display: flex; margin-bottom: 25px; border-bottom: 1px solid rgba(0, 255, 231, 0.2);">
-                                    <button id="tab-existing" onclick="switchTab('existing')" style="flex: 1; background: linear-gradient(135deg, #00ffe7 0%, #667eea 100%); color: #000; border: none; padding: 15px; font-family: 'JetBrains Mono', monospace; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.3s ease; border-radius: 8px 8px 0 0; margin-right: 2px;">
-                                        <i class="fas fa-list" style="margin-right: 8px;"></i> 现有建议
-                                    </button>
-                                    <button id="tab-new" onclick="switchTab('new')" style="flex: 1; background: rgba(26,31,46,0.8); color: #00ffe7; border: 1px solid rgba(0, 255, 231, 0.3); padding: 15px; font-family: 'JetBrains Mono', monospace; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.3s ease; border-radius: 8px 8px 0 0; margin-left: 2px;">
-                                        <i class="fas fa-plus-circle" style="margin-right: 8px;"></i> 添加新建议
-                                    </button>
-                                </div>
-                                
-                                <!-- 现有建议Tab -->
-                                <div id="tab-content-existing" style="display: block;">
-                                    <div id="existingSuggestions">`;
-                    
-                    if (data.suggestions && data.suggestions.length > 0) {
-                        data.suggestions.forEach(suggestion => {
-                            // 根据状态设置颜色
-                            let statusColor = '#28a745'; // 默认绿色
-                            let borderColor = '#28a745';
-                            let statusIcon = '📋';
-                            
-                            switch(suggestion.status_code) {
-                                case 'pending':
-                                    statusColor = '#ffc107';
-                                    borderColor = '#ffc107';
-                                    statusIcon = '⏳';
-                                    break;
-                                case 'reviewing':
-                                    statusColor = '#17a2b8';
-                                    borderColor = '#17a2b8';
-                                    statusIcon = '👀';
-                                    break;
-                                case 'implemented':
-                                    statusColor = '#28a745';
-                                    borderColor = '#28a745';
-                                    statusIcon = '✅';
-                                    break;
-                                case 'rejected':
-                                    statusColor = '#dc3545';
-                                    borderColor = '#dc3545';
-                                    statusIcon = '❌';
-                                    break;
-                            }
-                            
-                            suggestionsHtml += `
-                                <div style="background: linear-gradient(135deg, rgba(26,31,46,0.8) 0%, rgba(0,255,231,0.05) 100%); border: 1px solid rgba(0, 255, 231, 0.2); padding: 20px; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); backdrop-filter: blur(5px);">
-                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                                        <h6 style="margin: 0; color: #00ffe7; font-family: 'JetBrains Mono', monospace; font-weight: 600; text-shadow: 0 0 5px rgba(0, 255, 231, 0.3);">${suggestion.title}</h6>
-                                        <div style="text-align: right;">
-                                            <span style="font-size: 12px; color: #667eea; font-family: 'JetBrains Mono', monospace;">${suggestion.created_at}</span>
-                                            <br>
-                                            <span style="font-size: 11px; color: #764ba2; font-family: 'JetBrains Mono', monospace;">更新: ${suggestion.updated_at}</span>
-                                        </div>
-                                    </div>
-                                    <p style="margin: 0; color: #e6e6e6; margin-bottom: 12px; line-height: 1.6; font-family: 'JetBrains Mono', monospace;">${suggestion.content}</p>
-                                    
-                                    ${(suggestion.images && suggestion.images.length > 0) || (suggestion.videos && suggestion.videos.length > 0) ? `
-                                    <div style="margin-bottom: 10px;">
-                                        <small style="color: #00ffe7; font-family: 'JetBrains Mono', monospace;">
-                                            <i class="fas fa-paperclip" style="margin-right: 5px;"></i>
-                                            ${suggestion.images ? suggestion.images.length : 0} 图片, 
-                                            ${suggestion.videos ? suggestion.videos.length : 0} 视频
-                                        </small>
-                                    </div>
-                                    ` : ''}
-                                    <div style="display: flex; gap: 12px; font-size: 12px; margin-bottom: 10px; flex-wrap: wrap;">
-                                        <span style="color: #667eea; font-family: 'JetBrains Mono', monospace; background: rgba(102, 126, 234, 0.1); padding: 4px 8px; border-radius: 6px; border: 1px solid rgba(102, 126, 234, 0.3);">
-                                            <i class="fas fa-code" style="margin-right: 4px;"></i> 类型: ${suggestion.suggestion_type}
-                                        </span>
-                                        <span style="color: ${statusColor}; font-weight: bold; font-family: 'JetBrains Mono', monospace; background: rgba(0, 255, 231, 0.1); padding: 4px 8px; border-radius: 6px; border: 1px solid rgba(0, 255, 231, 0.3);">
-                                            ${statusIcon} 状态: ${suggestion.status}
-                                        </span>
-                                        <span style="color: #764ba2; font-family: 'JetBrains Mono', monospace; background: rgba(118, 75, 162, 0.1); padding: 4px 8px; border-radius: 6px; border: 1px solid rgba(118, 75, 162, 0.3);">
-                                            <i class="fas fa-user" style="margin-right: 4px;"></i> 提交者: ${suggestion.user_name}
-                                        </span>
-                                    </div>
-                                    ${suggestion.has_response ? 
-                                        '<div style="margin-top: 12px; padding: 15px; background: linear-gradient(135deg, rgba(0, 255, 231, 0.1) 0%, rgba(102, 126, 234, 0.1) 100%); border-radius: 8px; border-left: 4px solid #00ffe7; border: 1px solid rgba(0, 255, 231, 0.3);"><strong style="color: #00ffe7; font-family: \'JetBrains Mono\', monospace;">管理员回复:</strong><br><span style="color: #e6e6e6; font-family: \'JetBrains Mono\', monospace; line-height: 1.5;">' + suggestion.admin_response + '</span></div>' : 
-                                        '<div style="margin-top: 12px; padding: 12px; background: linear-gradient(135deg, rgba(118, 75, 162, 0.1) 0%, rgba(0, 255, 231, 0.05) 100%); border-radius: 8px; border: 1px solid rgba(118, 75, 162, 0.3); font-size: 12px; color: #764ba2; text-align: center; font-family: \'JetBrains Mono\', monospace;"><i class="fas fa-clock" style="margin-right: 5px;"></i>等待管理员处理中...</div>'
-                                    }
-                                </div>`;
-                        });
-                    } else {
-                        suggestionsHtml += `<p style="color: #764ba2; text-align: center; font-family: 'JetBrains Mono', monospace; font-size: 14px; padding: 20px; background: linear-gradient(135deg, rgba(118, 75, 162, 0.1) 0%, rgba(0, 255, 231, 0.05) 100%); border-radius: 8px; border: 1px solid rgba(118, 75, 162, 0.3);"><i class="fas fa-inbox" style="margin-right: 8px;"></i>暂无建议</p>`;
-                    }
-                    
-                    suggestionsHtml += `
-                                    </div>
-                                </div>
-                                
-                                <!-- 添加新建议Tab -->
-                                <div id="tab-content-new" style="display: none;">
-                                    <div style="margin-bottom: 15px;">
-                                        <input type="text" id="suggestionTitle" placeholder="建议标题..." style="width: 100%; padding: 12px; background: rgba(26,31,46,0.8); border: 1px solid rgba(0, 255, 231, 0.3); border-radius: 8px; margin-bottom: 12px; color: #e6e6e6; font-family: 'JetBrains Mono', monospace; transition: all 0.3s ease;">
-                                        <select id="suggestionType" style="width: 100%; padding: 12px; background: rgba(26,31,46,0.8); border: 1px solid rgba(0, 255, 231, 0.3); border-radius: 8px; margin-bottom: 12px; color: #e6e6e6; font-family: 'JetBrains Mono', monospace; transition: all 0.3s ease;">
-                                            <option value="feature">功能建议</option>
-                                            <option value="ui">界面改进</option>
-                                            <option value="bug">Bug报告</option>
-                                            <option value="other">其他</option>
-                                        </select>
-                                        <textarea id="newSuggestion" placeholder="请输入您的建议内容..." style="width: 100%; height: 120px; padding: 12px; background: rgba(26,31,46,0.8); border: 1px solid rgba(0, 255, 231, 0.3); border-radius: 8px; resize: vertical; color: #e6e6e6; font-family: 'JetBrains Mono', monospace; transition: all 0.3s ease;"></textarea>
-                                        
-                                        <!-- 文件上传区域 -->
-                                        <div style="margin-top: 20px; padding: 15px; background: linear-gradient(135deg, rgba(26,31,46,0.6) 0%, rgba(0,255,231,0.05) 100%); border: 1px solid rgba(0, 255, 231, 0.2); border-radius: 10px;">
-                                            <h6 style="color: #ffffff; margin-bottom: 12px; font-family: 'JetBrains Mono', monospace; font-weight: 600; text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);">
-                                                <i class="fas fa-paperclip" style="margin-right: 8px; color: #00ffe7;"></i> 添加附件（可选）
-                                            </h6>
-                                            <div style="margin-bottom: 20px;">
-                                                <div class="geek-file-upload large-upload-btn" onclick="document.getElementById('suggestionImages').click()" style="height: 80px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: linear-gradient(135deg, rgba(102, 126, 234, 0.2) 0%, rgba(0, 255, 231, 0.1) 100%); border: 2px dashed rgba(102, 126, 234, 0.5); border-radius: 12px; cursor: pointer; transition: all 0.3s ease;">
-                                                    <i class="fas fa-image upload-icon" style="font-size: 1.5rem; color: #667eea; margin-bottom: 5px;"></i>
-                                                    <div style="text-align: center;">
-                                                        <div style="font-size: 11px; color: #667eea; font-family: 'JetBrains Mono', monospace; margin-bottom: 2px;">点击上传图片</div>
-                                                        <div style="font-size: 9px; color: #667eea; font-family: 'JetBrains Mono', monospace;">最多3张图片</div>
-                                                    </div>
-                                                    <input type="file" id="suggestionImages" multiple accept=".jpg,.jpeg,.png,.gif,.webp" style="display: none;">
-                                                </div>
-                                                <div id="imageStatus" style="text-align: center; margin-top: 5px; font-size: 11px; color: #667eea; font-family: 'JetBrains Mono', monospace;"></div>
-                                            </div>
-                                            <div style="margin-bottom: 20px;">
-                                                <div class="geek-file-upload large-upload-btn" onclick="document.getElementById('suggestionVideos').click()" style="height: 80px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: linear-gradient(135deg, rgba(118, 75, 162, 0.2) 0%, rgba(0, 255, 231, 0.1) 100%); border: 2px dashed rgba(118, 75, 162, 0.5); border-radius: 12px; cursor: pointer; transition: all 0.3s ease;">
-                                                    <i class="fas fa-video upload-icon" style="font-size: 1.5rem; color: #764ba2; margin-bottom: 5px;"></i>
-                                                    <div style="text-align: center;">
-                                                        <div style="font-size: 11px; color: #764ba2; font-family: 'JetBrains Mono', monospace; margin-bottom: 2px;">点击上传视频</div>
-                                                        <div style="font-size: 9px; color: #764ba2; font-family: 'JetBrains Mono', monospace;">最多1个视频</div>
-                                                    </div>
-                                                    <input type="file" id="suggestionVideos" multiple accept=".mp4,.avi,.mov,.wmv,.flv,.webm" style="display: none;">
-                                                </div>
-                                                <div id="videoStatus" style="text-align: center; margin-top: 5px; font-size: 11px; color: #764ba2; font-family: 'JetBrains Mono', monospace;"></div>
-                                            </div>
-                                            <div id="uploadProgress" style="display: none; margin-top: 12px;">
-                                                <div style="background: rgba(26,31,46,0.8); border-radius: 8px; height: 24px; overflow: hidden; border: 1px solid rgba(0, 255, 231, 0.3);">
-                                                    <div id="progressBar" style="background: linear-gradient(90deg, #00ffe7 0%, #667eea 100%); height: 100%; width: 0%; transition: width 0.3s; box-shadow: 0 0 10px rgba(0, 255, 231, 0.5);"></div>
-                                                </div>
-                                                <small style="color: #00ffe7; font-family: 'JetBrains Mono', monospace; margin-top: 5px; display: block;">上传中... <span id="progressText">0%</span></small>
-                                            </div>
-                                            
-                                            <!-- 文件预览区域 -->
-                                            <div id="filePreviewArea" style="margin-top: 12px; display: none;">
-                                                <h6 style="color: #ffffff; margin-bottom: 8px; font-family: 'JetBrains Mono', monospace; font-weight: 600; font-size: 13px;">
-                                                    <i class="fas fa-eye" style="margin-right: 5px; color: #00ffe7;"></i> 文件预览
-                                                    <span id="fileCount" style="color: #00ffe7; font-size: 11px; margin-left: 10px;"></span>
-                                                </h6>
-                                                <div id="imagePreviewContainer" style="margin-bottom: 10px;"></div>
-                                                <div id="videoPreviewContainer" style="margin-bottom: 10px;"></div>
-                                                <div id="fileListContainer" style="margin-bottom: 10px;"></div>
-                                            </div>
-                                            
-                                            <div id="uploadedFiles" style="margin-top: 12px;"></div>
-                                        </div>
-                                        
-                                        <div style="text-align: center; margin-top: 20px;">
-                                            <button onclick="submitSuggestion()" style="background: linear-gradient(135deg, #00ffe7 0%, #667eea 100%); color: #000; border: none; padding: 12px 24px; border-radius: 8px; cursor: pointer; margin-right: 15px; font-family: 'JetBrains Mono', monospace; font-weight: 600; transition: all 0.3s ease; box-shadow: 0 4px 15px rgba(0, 255, 231, 0.3);">
-                                                <i class="fas fa-paper-plane" style="margin-right: 8px;"></i> 提交建议
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                                
-
-                            </div>
-                        </div>
-                    `;
-                    
-                    document.body.insertAdjacentHTML('beforeend', suggestionsHtml);
-                    
-                    // 重新绑定文件上传事件
-                    bindFileUploadEvents();
-                })
-                .catch(error => {
-                    // 获取建议失败
-                    showNotification('获取建议失败，请稍后重试', 'error');
-                });
-        }
+    return contentFeatureUnavailable('建议');
+}
         
     // 关闭建议界面
     function closeSuggestions() {
@@ -4510,130 +4320,8 @@
         
         // 提交建议
         async function submitSuggestion() {
-            // 检查用户是否已登录
-            {% if not user.is_authenticated %}
-            showNotification('请先登录后再提交建议', 'warning');
-            closeSuggestions();
-            // 跳转到登录页面
-            setTimeout(() => {
-                if (typeof showGeekLoginModal === 'function') {
-                    showGeekLoginModal();
-                } else {
-                    window.location.href = '/users/login/';
-                }
-            }, 1500);
-            return;
-            {% endif %}
-            
-            const title = document.getElementById('suggestionTitle').value;
-            const content = document.getElementById('newSuggestion').value;
-            const suggestionType = document.getElementById('suggestionType').value;
-            const imageFiles = document.getElementById('suggestionImages').files;
-            const videoFiles = document.getElementById('suggestionVideos').files;
-            
-            if (!title.trim() || !content.trim()) {
-                showNotification('请填写建议标题和内容', 'warning');
-                return;
-            }
-            
-            try {
-                // 先上传文件
-                let uploadedImages = [];
-                let uploadedVideos = [];
-                
-                if (imageFiles.length > 0 || videoFiles.length > 0) {
-                    const formData = new FormData();
-                    
-                    // 添加图片文件
-                    for (let i = 0; i < imageFiles.length; i++) {
-                        formData.append('images', imageFiles[i]);
-                    }
-                    
-                    // 添加视频文件
-                    for (let i = 0; i < videoFiles.length; i++) {
-                        formData.append('videos', videoFiles[i]);
-                    }
-                    
-                    // 显示上传进度
-                    document.getElementById('uploadProgress').style.display = 'block';
-                    document.getElementById('progressBar').style.width = '0%';
-                    document.getElementById('progressText').textContent = '0%';
-                    
-                    const uploadResponse = await fetch('/content/api/upload-media/', {
-                        method: 'POST',
-                        body: formData
-                    });
-                    
-                    const uploadData = await uploadResponse.json();
-                    
-                    if (uploadData.success) {
-                        uploadedImages = uploadData.files.filter(f => f.type === 'image');
-                        uploadedVideos = uploadData.files.filter(f => f.type === 'video');
-                        showNotification(uploadData.message, 'success');
-                        
-                        // 显示详细的上传信息
-                        if (uploadData.upload_info) {
-                            showUploadDetails(uploadData.upload_info);
-                        }
-                    } else {
-                        showNotification('文件上传失败: ' + uploadData.error, 'error');
-                        return;
-                    }
-                    
-                    // 隐藏上传进度
-                    document.getElementById('uploadProgress').style.display = 'none';
-                }
-                
-                // 提交建议
-                const suggestionData = {
-                    title: title,
-                    content: content,
-                    suggestion_type: suggestionType,
-                    images: uploadedImages,
-                    videos: uploadedVideos
-                };
-                
-                const response = await fetch('/content/api/suggestions/', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRFToken': getCSRFToken()
-                    },
-                    body: JSON.stringify(suggestionData)
-                });
-                
-                if (response.status === 401) {
-                    // 未登录状态
-                    showNotification('请先登录后再提交建议', 'warning');
-                    closeSuggestions();
-                    setTimeout(() => {
-                        if (typeof showGeekLoginModal === 'function') {
-                            showGeekLoginModal();
-                        } else {
-                            window.location.href = '/users/login/';
-                        }
-                    }, 1500);
-                    return;
-                }
-                
-                const data = await response.json();
-                
-                if (data.success) {
-                    showNotification(data.message, 'success');
-                    closeSuggestions();
-                    // 刷新建议列表
-                    setTimeout(() => {
-                        showSuggestions();
-                    }, 1000);
-                } else {
-                    showNotification(data.error || '提交失败，请重试', 'error');
-                }
-            } catch (error) {
-                // 提交建议失败
-                showNotification('提交失败，请重试', 'error');
-                document.getElementById('uploadProgress').style.display = 'none';
-            }
-        }
+    return contentFeatureUnavailable('建议提交');
+}
         
         // 显示反馈界面
         function showFeedback() {
@@ -4687,71 +4375,8 @@
         
         // 提交反馈
         function submitFeedback() {
-            // 检查用户是否已登录
-            {% if not user.is_authenticated %}
-            showNotification('请先登录后再提交反馈', 'warning');
-            closeFeedback();
-            // 跳转到登录页面
-            setTimeout(() => {
-                if (typeof showGeekLoginModal === 'function') {
-                    showGeekLoginModal();
-                } else {
-                    window.location.href = '/users/login/';
-                }
-            }, 1500);
-            return;
-            {% endif %}
-            
-            const type = document.getElementById('feedbackType').value;
-            const content = document.getElementById('feedbackContent').value;
-            
-            if (!content.trim()) {
-                showNotification('请输入反馈内容', 'warning');
-                return;
-            }
-            
-            const feedbackData = {
-                feedback_type: type,
-                content: content
-            };
-            
-            fetch('/content/api/feedback/', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRFToken': getCSRFToken()
-                },
-                body: JSON.stringify(feedbackData)
-            })
-            .then(response => {
-                if (response.status === 401) {
-                    // 未登录状态
-                    showNotification('请先登录后再提交反馈', 'warning');
-                    closeFeedback();
-                    setTimeout(() => {
-                        if (typeof showGeekLoginModal === 'function') {
-                            showGeekLoginModal();
-                        } else {
-                            window.location.href = '/users/login/';
-                        }
-                    }, 1500);
-                    return response.json();
-                }
-                return response.json();
-            })
-            .then(data => {
-                if (data.success) {
-                    showNotification(data.message, 'success');
-                    closeFeedback();
-                } else {
-                    showNotification(data.error || '提交失败，请重试', 'error');
-                }
-            })
-            .catch(error => {
-                // 提交反馈失败
-                showNotification('提交失败，请重试', 'error');
-            });
-        }
+    return contentFeatureUnavailable('反馈提交');
+}
         
         // 获取CSRF Token
         function getCSRFToken() {
