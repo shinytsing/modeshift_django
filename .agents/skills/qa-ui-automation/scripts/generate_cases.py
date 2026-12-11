@@ -5,6 +5,7 @@
 
 产物：semantic-cases.yaml、semantic-cases.json
 """
+
 from __future__ import annotations
 
 import argparse
@@ -141,9 +142,7 @@ def main() -> int:
         "derivation_rules": DERIVATION_RULES,
         "cases": cases,
     }
-    (directory / "semantic-cases.yaml").write_text(
-        yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8"
-    )
+    (directory / "semantic-cases.yaml").write_text(yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
     write_json(directory / "semantic-cases.json", doc)
 
     print(f"[midscene-gen] 从契约自动派生 {len(cases)} 条语义用例（非手写）")

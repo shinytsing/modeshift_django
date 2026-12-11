@@ -9,6 +9,7 @@
 用法：
   PYTHONPATH= .venv311/bin/python scan_inventory.py --page /tools/pdf_converter/
 """
+
 from __future__ import annotations
 
 import argparse
@@ -168,6 +169,20 @@ def scan_template(relative: str) -> list[dict]:
     return results
 
 
+def _wait_network_quiet(tab, requests: list, stable_rounds: int = 3, interval_ms: int = 500) -> None:
+    """请求数连续 stable_rounds 轮不变才认为网络安静（默认 1.5s 无新增）。"""
+    last, stable = -1, 0
+    for _ in range(20):
+        if len(requests) == last:
+            stable += 1
+        else:
+            stable = 0
+        last = len(requests)
+        if stable >= stable_rounds:
+            return
+        tab.wait_for_timeout(interval_ms)
+
+
 def runtime_observe(page: str, sessionid: str) -> dict:
     """真实打开页面，收集网络与 DOM 事实。"""
     from playwright.sync_api import sync_playwright
@@ -185,9 +200,7 @@ def runtime_observe(page: str, sessionid: str) -> dict:
     ready_error = ""
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(
-            channel="chrome", headless=True, args=["--no-sandbox"]
-        )
+        browser = pw.chromium.launch(channel="chrome", headless=True, args=["--no-sandbox"])
         context = browser.new_context(viewport={"width": 1440, "height": 1000})
         context.add_cookies([cookie_for(BASE_URL, sessionid)])
         tab = context.new_page()
@@ -195,10 +208,7 @@ def runtime_observe(page: str, sessionid: str) -> dict:
         def on_response(response) -> None:
             try:
                 request = response.request
-                if (
-                    urlparse(response.url).netloc == host
-                    and request.resource_type in ("xhr", "fetch")
-                ):
+                if urlparse(response.url).netloc == host and request.resource_type in ("xhr", "fetch"):
                     requests.append(
                         {
                             "path": urlparse(response.url).path,
@@ -225,6 +235,10 @@ def runtime_observe(page: str, sessionid: str) -> dict:
         except Exception as exc:  # 不静默吞：记进 inventory
             ready_error = str(exc)[:200]
         tab.evaluate(_SETTLE_JS)
+        # 等请求流真正安静下来再收尾：基座里的 feature-recommendation / 通知轮询
+        # 是延迟触发的，只等 DOM ready 会漏抓 XHR，而漏抓会直接让契约少端点、
+        # 少变异、少报缺陷（实测漏 1 条 XHR 就丢了 15 条变异和 2 个真实缺陷）。
+        _wait_network_quiet(tab, requests)
         main_selector = tab.evaluate(_MAIN_SELECTOR_JS)
         try:
             snapshot = collect(tab, profile)
@@ -275,9 +289,7 @@ def main() -> int:
         "login": {"method": login_note},
         "static": {
             "known_url_paths_count": len(known_paths),
-            "known_url_paths_sample": [
-                p for p in known_paths if p.startswith("/tools/api/pdf-converter")
-            ][:15],
+            "known_url_paths_sample": [p for p in known_paths if p.startswith("/tools/api/pdf-converter")][:15],
             "page_template": template,
             "template_chain": chain,
             "endpoints": static_endpoints,

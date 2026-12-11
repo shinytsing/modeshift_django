@@ -5,6 +5,7 @@
 只读落盘产物，不重新判定门禁；结论以 ci-gate.json 的 ok 字段为准。
 缺少产物时明确写「未产出」，不把缺失渲染成通过。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -31,9 +32,7 @@ def render(directory: Path) -> str:
 
     lines.append(f"- 结论：**{'放行' if gate.get('ok') else '阻断'}**")
     step_text = ",".join(str(s) for s in (gate.get("steps") or [])) or "未记录"
-    lines.append(
-        f"- 目标：`{gate.get('base_url')}`　页面：`{gate.get('page')}`　步骤：`{step_text}`"
-    )
+    lines.append(f"- 目标：`{gate.get('base_url')}`　页面：`{gate.get('page')}`　步骤：`{step_text}`")
     lines.append("")
     lines.append("| 判据 | 结果 | 明细 |")
     lines.append("| --- | --- | --- |")

@@ -7,6 +7,7 @@
 主容器优先读 `assets/profiles/<slug>.yaml`：契约自动发现常选中背景层，
 拿它判断「是否白屏」等于没判。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -46,9 +47,7 @@ def main() -> int:
 
     cases = loader.load_ui_cases(directory)
     entries = [c.entry for c in cases]
-    profile, profile_source = ui_exec.build_profile(
-        slug, args.page, loader.load_main_selector(directory)
-    )
+    profile, profile_source = ui_exec.build_profile(slug, args.page, loader.load_main_selector(directory))
 
     sessionid, _ = login()
     diagnostics: dict[str, list[str]] = {"console": [], "pageerror": [], "requestfailed": []}
@@ -98,9 +97,7 @@ def main() -> int:
         "cases": results,
         "probe_findings": state.probe_findings,
         "snapshot": {
-            "discoveredGroupCount": (state.probe_doc.get("snapshot") or {}).get(
-                "discoveredGroupCount"
-            ),
+            "discoveredGroupCount": (state.probe_doc.get("snapshot") or {}).get("discoveredGroupCount"),
             "clippedText": state.clipped,
         },
         "selector_checks": state.selector_checks,
@@ -118,9 +115,7 @@ def main() -> int:
     write_json(directory / "ui-results.json", doc)
 
     print(f"[ui-test] 派生并执行 {summary['total']} 条 UI 契约用例（profile={profile_source}）")
-    print(
-        f"[ui-test] PASS {summary['passed']} / WARN {summary['warned']} / FAIL {summary['failed']}"
-    )
+    print(f"[ui-test] PASS {summary['passed']} / WARN {summary['warned']} / FAIL {summary['failed']}")
     for case in results:
         if case["verdict"] != "PASS":
             print(f"[ui-test]   {case['verdict']} {case['name']} -> {case['detail']}")

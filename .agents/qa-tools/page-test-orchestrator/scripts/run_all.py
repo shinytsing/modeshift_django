@@ -20,6 +20,7 @@
   7 build_issues        问题集合与修复意见
   8 汇总渲染 report.html（自包含，截图内嵌）
 """
+
 from __future__ import annotations
 
 import argparse
@@ -94,9 +95,9 @@ def build_scope() -> list[dict]:
         {
             "layer": "生产验证",
             "status": (
-                "已执行只读子集" if TARGET_ENV == "production" and READONLY
-                else ("未按只读执行，结果不可用于生产结论" if TARGET_ENV == "production"
-                      else "未验证")
+                "已执行只读子集"
+                if TARGET_ENV == "production" and READONLY
+                else ("未按只读执行，结果不可用于生产结论" if TARGET_ENV == "production" else "未验证")
             ),
             "detail": (
                 f"PAGE_TEST_ENV={TARGET_ENV or '未设置'}；PAGE_TEST_READONLY="
@@ -105,7 +106,6 @@ def build_scope() -> list[dict]:
         },
     ]
     return scope
-
 
 
 CONTRACT_FILES = ("contract-api.yaml", "contract-ui.yaml")
@@ -129,8 +129,7 @@ STEP_LABELS = {
 # 每一步的产物；批准后按 sha256 锁定，产物被改动即视为未验收。
 STEP_FILES = {
     1: ("inventory.json",),
-    2: ("contract-api.yaml", "contract-ui.yaml", "contract-validation.json",
-        "traceability.json", "inputs-fingerprint.json"),
+    2: ("contract-api.yaml", "contract-ui.yaml", "contract-validation.json", "traceability.json", "inputs-fingerprint.json"),
     3: ("api-results.json", "junit-api.xml"),
     4: ("ui-results.json",),
     5: ("semantic-cases.yaml", "semantic-cases.json"),
@@ -168,12 +167,16 @@ def _approval_doc(directory: Path) -> dict:
     if legacy.is_file():
         old = read_json(legacy)
         if old.get("status") == "approved":
-            return {"steps": {"2": {
-                "approved_at": old.get("approved_at"),
-                "approver": old.get("approver"),
-                "files": old.get("files", {}),
-                "source": LEGACY_APPROVAL,
-            }}}
+            return {
+                "steps": {
+                    "2": {
+                        "approved_at": old.get("approved_at"),
+                        "approver": old.get("approver"),
+                        "files": old.get("files", {}),
+                        "source": LEGACY_APPROVAL,
+                    }
+                }
+            }
     return {"steps": {}}
 
 
@@ -263,34 +266,38 @@ def _review_traceability(directory: Path) -> None:
         print("    traceability.json 缺失：无法核对 AC 覆盖，不许验收通过")
         return
     s = trace.get("summary") or {}
-    print(f"    本页 AC {s.get('ac_in_page')} / 已覆盖 {s.get('covered')} / "
-          f"待执行 {s.get('pending_execution')} / 未关联 {s.get('uncovered')} / "
-          f"仅弱关联 {s.get('weak_only')} / 孤儿契约 {s.get('orphan_contracts')} / "
-          f"覆盖率 {s.get('coverage_pct')}%")
-    print(f"    全库 AC {s.get('ac_total')} 条；spec 目录 {trace.get('spec_dir')}；"
-          f"stage {trace.get('stage')}")
+    print(
+        f"    本页 AC {s.get('ac_in_page')} / 已覆盖 {s.get('covered')} / "
+        f"待执行 {s.get('pending_execution')} / 未关联 {s.get('uncovered')} / "
+        f"仅弱关联 {s.get('weak_only')} / 孤儿契约 {s.get('orphan_contracts')} / "
+        f"覆盖率 {s.get('coverage_pct')}%"
+    )
+    print(f"    全库 AC {s.get('ac_total')} 条；spec 目录 {trace.get('spec_dir')}；" f"stage {trace.get('stage')}")
     for r in trace.get("matrix") or []:
         if r.get("scope") != "in_page":
             continue
-        print(f"    - {r.get('verdict')} {r.get('ac_id')} [{r.get('priority')}] "
-              f"契约 {r.get('contract_ids') or '无'} 用例 {len(r.get('case_ids') or [])} 条")
+        print(
+            f"    - {r.get('verdict')} {r.get('ac_id')} [{r.get('priority')}] "
+            f"契约 {r.get('contract_ids') or '无'} 用例 {len(r.get('case_ids') or [])} 条"
+        )
         if r.get("weak_contract_ids"):
             print(f"        弱关联 {r['weak_contract_ids']}（不计入覆盖）")
         for ref in (r.get("code_refs") or [])[:3]:
             print(f"        代码 {ref}")
     gaps = _trace_gaps(trace)
     if gaps:
-        print(f"    覆盖缺口 {len(gaps)} 项：{', '.join(gaps[:20])}"
-              + (" ..." if len(gaps) > 20 else ""))
+        print(f"    覆盖缺口 {len(gaps)} 项：{', '.join(gaps[:20])}" + (" ..." if len(gaps) > 20 else ""))
         print("    验收要求：缺口逐项补 AC/补用例，或用 QA_TRACE_WAIVER 写明豁免理由后留痕批准。")
     for note in trace.get("notes") or []:
         print(f"    口径：{note}")
     diff = read_json(directory / "contract-diff.json") if (directory / "contract-diff.json").is_file() else {}
     if diff:
-        print(f"  [契约新鲜度] {'STALE' if diff.get('stale') else 'FRESH'} · "
-              f"输入变化 {len(diff.get('changed_inputs') or [])} 个 · "
-              f"产物变化 {len(diff.get('changed_outputs') or [])} 个 · "
-              f"{diff.get('reason', '')}")
+        print(
+            f"  [契约新鲜度] {'STALE' if diff.get('stale') else 'FRESH'} · "
+            f"输入变化 {len(diff.get('changed_inputs') or [])} 个 · "
+            f"产物变化 {len(diff.get('changed_outputs') or [])} 个 · "
+            f"{diff.get('reason', '')}"
+        )
 
 
 def _waiver_doc(directory: Path, page: str = "") -> tuple[str, list[str], bool]:
@@ -313,7 +320,7 @@ def _waiver_doc(directory: Path, page: str = "") -> tuple[str, list[str], bool]:
     for line in text.splitlines():
         stripped = line.strip()
         if stripped.startswith("# gaps:"):
-            declared = [p.strip() for p in stripped[len("# gaps:"):].split(",") if p.strip()]
+            declared = [p.strip() for p in stripped[len("# gaps:") :].split(",") if p.strip()]
             break
     return text.strip(), declared, True
 
@@ -355,8 +362,10 @@ def trace_gate(directory: Path, page: str = "") -> dict | None:
             f"  逐项确认后更新 {target} 的 `# gaps:` 行，或补齐 spec/契约。"
             "不许沿用旧豁免静默放行。"
         )
-    print(f"[gate] AC 覆盖闸门：{len(gaps)} 项缺口按人工豁免放行"
-          f"{'（全部已声明）' if strict else '（环境变量豁免，当次生效）'}，理由已留痕")
+    print(
+        f"[gate] AC 覆盖闸门：{len(gaps)} 项缺口按人工豁免放行"
+        f"{'（全部已声明）' if strict else '（环境变量豁免，当次生效）'}，理由已留痕"
+    )
     return {"reason": waiver, "gaps": gaps, "declared": declared}
 
 
@@ -374,9 +383,7 @@ def seed_baseline(directory: Path, slug: str) -> bool:
     return True
 
 
-def freshness_check(
-    directory: Path, page: str, baseline: bool = False, require_baseline: bool = False
-) -> int:
+def freshness_check(directory: Path, page: str, baseline: bool = False, require_baseline: bool = False) -> int:
     """返回码 0 = fresh，3 = stale。stale 表示需求或代码变了而契约没重生成。"""
     command = [sys.executable, str(SCRIPTS["freshness"]), "--page", page, "--out", str(directory)]
     if baseline:
@@ -425,9 +432,23 @@ def _review_json(n: int, directory: Path) -> None:
             if isinstance(it, dict):
                 bits = [
                     f"{k}={str(it.get(k))[:90]}"
-                    for k in ("id", "name", "case_id", "contract_id", "mutation_id",
-                              "verdict", "status", "code", "severity", "title", "type",
-                              "attempts", "detail", "prompt", "source")
+                    for k in (
+                        "id",
+                        "name",
+                        "case_id",
+                        "contract_id",
+                        "mutation_id",
+                        "verdict",
+                        "status",
+                        "code",
+                        "severity",
+                        "title",
+                        "type",
+                        "attempts",
+                        "detail",
+                        "prompt",
+                        "source",
+                    )
                     if it.get(k) is not None
                 ]
                 print("    - " + " | ".join(bits[:6]))
@@ -445,7 +466,11 @@ def _review_json(n: int, directory: Path) -> None:
                 for it in items[:10]:
                     print(f"    - {str(it)[:120]}")
             elif isinstance(items, (str, int, float, bool)) and key in (
-                "view", "template", "main_container", "status", "error_count",
+                "view",
+                "template",
+                "main_container",
+                "status",
+                "error_count",
             ):
                 print(f"  {parent}.{key}: {str(items)[:160]}")
 
@@ -464,8 +489,12 @@ def review_step(n: int, directory: Path, page: str) -> None:
         _review_json(n, directory)
     print(f"  产物目录：{directory}")
     print("  确认无误后：")
-    print(f"    PYTHONPATH= .venv311/bin/python {GATE_SCRIPT} --page {page} --out {directory} --approve-step {n}  # 记录本步验收")
-    print(f"    PYTHONPATH= .venv311/bin/python {GATE_SCRIPT} --page {page} --out {directory}                    # 进入下一步闸门")
+    print(
+        f"    PYTHONPATH= .venv311/bin/python {GATE_SCRIPT} --page {page} --out {directory} --approve-step {n}  # 记录本步验收"
+    )
+    print(
+        f"    PYTHONPATH= .venv311/bin/python {GATE_SCRIPT} --page {page} --out {directory}                    # 进入下一步闸门"
+    )
 
 
 def approve_step(n: int, directory: Path, page: str) -> None:
@@ -520,9 +549,7 @@ def auto_approve(n: int, directory: Path, page: str) -> None:
         waiver = trace_gate(directory, page)
     files = {name: _meta(p) for name, p in step_files(n, directory).items() if p.is_file()}
     if len(files) < len(STEP_FILES[n]):
-        raise SystemExit(
-            f"[gate] 第 {n} 步产物不全（{len(files)}/{len(STEP_FILES[n])}），拒绝记录"
-        )
+        raise SystemExit(f"[gate] 第 {n} 步产物不全（{len(files)}/{len(STEP_FILES[n])}），拒绝记录")
     doc = _approval_doc(directory)
     run_id = os.environ.get("GITHUB_RUN_ID") or "local"
     entry = {
@@ -550,9 +577,8 @@ def gate_verdict(directory: Path, page: str = "") -> dict:
 
     vpath = directory / "contract-validation.json"
     if vpath.is_file():
-        s = (read_json(vpath).get("summary") or {})
-        add("contract-invalid", s.get("invalid") == 0,
-            f"VALID {s.get('valid')} / INVALID {s.get('invalid')}")
+        s = read_json(vpath).get("summary") or {}
+        add("contract-invalid", s.get("invalid") == 0, f"VALID {s.get('valid')} / INVALID {s.get('invalid')}")
     else:
         add("contract-invalid", False, "contract-validation.json 缺失")
 
@@ -575,17 +601,23 @@ def gate_verdict(directory: Path, page: str = "") -> dict:
 
     apath = directory / "api-results.json"
     if apath.is_file():
-        s = (read_json(apath).get("summary") or {})
-        add("api-failed", s.get("failed") == 0,
-            f"PASS {s.get('passed')} / FAIL {s.get('failed')} / 契约内跳过 {s.get('invalid_skipped')}")
+        s = read_json(apath).get("summary") or {}
+        add(
+            "api-failed",
+            s.get("failed") == 0,
+            f"PASS {s.get('passed')} / FAIL {s.get('failed')} / 契约内跳过 {s.get('invalid_skipped')}",
+        )
     else:
         add("api-failed", False, "api-results.json 缺失")
 
     upath = directory / "ui-results.json"
     if upath.is_file():
-        s = (read_json(upath).get("summary") or {})
-        add("ui-failed", s.get("failed", 0) == 0,
-            f"PASS {s.get('passed')} / FAIL {s.get('failed')} / WARN {s.get('warned')}（WARN 不阻塞）")
+        s = read_json(upath).get("summary") or {}
+        add(
+            "ui-failed",
+            s.get("failed", 0) == 0,
+            f"PASS {s.get('passed')} / FAIL {s.get('failed')} / WARN {s.get('warned')}（WARN 不阻塞）",
+        )
 
     # Midscene 无 VLM 时是 skipped，属未验证，不进 CI 判据；进 CI 也不许被当成通过。
     ok = all(c["ok"] for c in checks)
@@ -662,18 +694,31 @@ def build_data(directory: Path, slug: str, page: str) -> dict:
     ui = read_json(directory / "ui-results.json")
     midscene = read_json(directory / "midscene-results.json")
     semantic = read_json(directory / "semantic-cases.json")
-    trace = read_json(directory / "traceability-final.json") or read_json(
-        directory / "traceability.json"
-    ) or {}
+    trace = read_json(directory / "traceability-final.json") or read_json(directory / "traceability.json") or {}
     trace_s = trace.get("summary") or {}
     issues_path = directory / "issues.json"
-    issues = read_json(issues_path) if issues_path.exists() else {
-        "generated_at": now(), "page": page, "summary": {
-            "total": 0, "high": 0, "medium": 0, "low": 0, "info": 0,
-            "with_fix": 0, "reproduced_history": 0, "history_total": 0,
-            "defect_groups": 0, "mutation_cases": 0,
-        }, "issues": [], "note": "本次未生成问题集合（可单独运行 build_issues.py）。",
-    }
+    issues = (
+        read_json(issues_path)
+        if issues_path.exists()
+        else {
+            "generated_at": now(),
+            "page": page,
+            "summary": {
+                "total": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0,
+                "with_fix": 0,
+                "reproduced_history": 0,
+                "history_total": 0,
+                "defect_groups": 0,
+                "mutation_cases": 0,
+            },
+            "issues": [],
+            "note": "本次未生成问题集合（可单独运行 build_issues.py）。",
+        }
+    )
     req_path = directory / f"REQ-{slug}.md"
     req_md = req_path.read_text(encoding="utf-8") if req_path.exists() else ""
 
@@ -684,44 +729,26 @@ def build_data(directory: Path, slug: str, page: str) -> dict:
 
     api_fail = api["summary"]["failed"]
     invalid = validation["summary"]["invalid"]
-    dead = [
-        e
-        for e in validation["invalid_details"]
-        if e["reason"] == "DEAD_ENDPOINT"
-    ]
+    dead = [e for e in validation["invalid_details"] if e["reason"] == "DEAD_ENDPOINT"]
     dependencies = api.get("dependency_findings") or []
     clipped = (ui.get("snapshot") or {}).get("clippedText") or []
 
     if invalid == 0:
-        highlights = [
-            f"契约自检 {validation['summary']['valid']} 条全部 VALID，无死链 / 无效依据"
-        ]
+        highlights = [f"契约自检 {validation['summary']['valid']} 条全部 VALID，无死链 / 无效依据"]
     else:
         highlights = [
             f"契约自检发现 {invalid} 条依据不成立，其中 {len(dead)} 条为继承基座死链"
-            + (
-                "（含 /content/api/announcements/）"
-                if any("announcements" in e["target"] for e in dead)
-                else ""
-            ),
+            + ("（含 /content/api/announcements/）" if any("announcements" in e["target"] for e in dead) else ""),
         ]
     if api_fail:
-        fail_paths = sorted(
-            {c["path"] for c in api["cases"] if c["verdict"] == "FAIL"}
-        )
-        highlights.append(
-            f"API 执行 {api_fail} 条 FAIL，集中在 " + ", ".join(fail_paths[:3])
-        )
+        fail_paths = sorted({c["path"] for c in api["cases"] if c["verdict"] == "FAIL"})
+        highlights.append(f"API 执行 {api_fail} 条 FAIL，集中在 " + ", ".join(fail_paths[:3]))
     else:
         highlights.append("API 执行 0 条 FAIL，全部 VALID 契约端点可用")
     for finding in dependencies:
-        highlights.append(
-            f"依赖根因：{finding['module']} — {finding['conclusion']}"
-        )
+        highlights.append(f"依赖根因：{finding['module']} — {finding['conclusion']}")
     if clipped:
-        highlights.append(
-            f"UI 发现 {len(clipped)} 处文字截断（{clipped[0]['selector']}），记为 WARN 不阻塞"
-        )
+        highlights.append(f"UI 发现 {len(clipped)} 处文字截断（{clipped[0]['selector']}），记为 WARN 不阻塞")
     if issues["summary"]["mutation_cases"]:
         highlights.append(
             f"源码派生参数变异 {issues['summary']['mutation_cases']} 条，"
@@ -733,8 +760,7 @@ def build_data(directory: Path, slug: str, page: str) -> dict:
     ms = midscene.get("summary") or {}
     if midscene.get("status") == "skipped":
         highlights.append(
-            f"Midscene 自动生成 {len(semantic['cases'])} 条语义用例；"
-            f"多通道探测无可用 VLM，自愈闭环标「未验证」"
+            f"Midscene 自动生成 {len(semantic['cases'])} 条语义用例；" f"多通道探测无可用 VLM，自愈闭环标「未验证」"
         )
     else:
         highlights.append(
@@ -774,9 +800,7 @@ def build_data(directory: Path, slug: str, page: str) -> dict:
             "midscene_unverified": midscene["summary"]["unverified"],
             "midscene_status": midscene.get("status", "unknown"),
             "vlm_provider": vlm.get("provider") or "未启用",
-            "geometry_groups": (ui.get("snapshot") or {}).get(
-                "discoveredGroupCount", 0
-            ),
+            "geometry_groups": (ui.get("snapshot") or {}).get("discoveredGroupCount", 0),
             "issues_total": issues["summary"]["total"],
             "defect_groups": issues["summary"]["defect_groups"],
             "ac_in_page": trace_s.get("ac_in_page", 0),
@@ -816,34 +840,40 @@ def main() -> int:
     parser.add_argument("--page", required=True, help="页面路径，如 /tools/pdf_converter/")
     parser.add_argument("--name", default="")
     parser.add_argument("--out", default="")
+    parser.add_argument("--no-run", action="store_true", help="只重渲染报告，复用已有产物（不进闸门）")
     parser.add_argument(
-        "--no-run", action="store_true", help="只重渲染报告，复用已有产物（不进闸门）"
-    )
-    parser.add_argument(
-        "--approve-step", type=int, choices=range(1, 9), metavar="1..8",
+        "--approve-step",
+        type=int,
+        choices=range(1, 9),
+        metavar="1..8",
         help="人工验收指定步骤的产物，写 step-approvals.json 后退出（不执行测试）",
     )
     parser.add_argument(
-        "--approve", action="store_true", help="兼容旧参数：等价 --approve-step 2",
+        "--approve",
+        action="store_true",
+        help="兼容旧参数：等价 --approve-step 2",
     )
     parser.add_argument(
-        "--reset-from", type=int, choices=range(1, 9), metavar="1..8",
+        "--reset-from",
+        type=int,
+        choices=range(1, 9),
+        metavar="1..8",
         help="清除指定步骤及之后的验收记录（产物保留），用于输入变更后重跑",
     )
     parser.add_argument(
-        "--ci", action="store_true",
+        "--ci",
+        action="store_true",
         help="无人闸门：不 hold，按机器判据写 ci-gate.json，退出码即结论（CI 用）",
     )
     parser.add_argument(
-        "--steps", default="",
+        "--steps",
+        default="",
         help="限定执行范围，如 1-3 或 1,2,3；默认 1-8",
     )
     args = parser.parse_args()
 
     if args.ci and not args.steps:
-        raise SystemExit(
-            "[orchestrator] --ci 必须显式带 --steps（CI 只跑 1-3；UI/Midscene 留人工批次）"
-        )
+        raise SystemExit("[orchestrator] --ci 必须显式带 --steps（CI 只跑 1-3；UI/Midscene 留人工批次）")
 
     slug = args.name or slugify(args.page)
     directory = out_dir(slug, args.out or None)
@@ -851,18 +881,17 @@ def main() -> int:
 
     if args.reset_from is not None:
         doc = _approval_doc(directory)
-        keep = {k: v for k, v in (doc.get("steps") or {}).items()
-                if k.isdigit() and int(k) < args.reset_from}
-        dropped = sorted(int(k) for k in (doc.get("steps") or {}) if k.isdigit()
-                         and int(k) >= args.reset_from)
+        keep = {k: v for k, v in (doc.get("steps") or {}).items() if k.isdigit() and int(k) < args.reset_from}
+        dropped = sorted(int(k) for k in (doc.get("steps") or {}) if k.isdigit() and int(k) >= args.reset_from)
         write_json(directory / APPROVAL_FILE, {"steps": keep})
-        print(f"[gate] 已清除第 {dropped or '无'} 步验收记录，保留 {sorted(int(k) for k in keep)}；"
-              f"产物未删除，重跑会用新产物覆盖")
+        print(
+            f"[gate] 已清除第 {dropped or '无'} 步验收记录，保留 {sorted(int(k) for k in keep)}；"
+            f"产物未删除，重跑会用新产物覆盖"
+        )
         return 0
 
     if args.approve_step is not None or args.approve:
-        approve_step(args.approve_step if args.approve_step is not None else 2,
-                     directory, args.page)
+        approve_step(args.approve_step if args.approve_step is not None else 2, directory, args.page)
         return 0
 
     python = sys.executable
@@ -925,9 +954,7 @@ def main() -> int:
         if n not in steps:
             continue
         if is_approved(n, directory):
-            if n == 2 and freshness_check(
-                directory, args.page, require_baseline=args.ci
-            ) == 3:
+            if n == 2 and freshness_check(directory, args.page, require_baseline=args.ci) == 3:
                 print(
                     "[gate] 需求/代码输入相对基线已变化，第 2 步契约失效。\n"
                     f"  PYTHONPATH= .venv311/bin/python {GATE_SCRIPT} --page {args.page} "
@@ -987,12 +1014,11 @@ def main() -> int:
     print(f"\n=== 8/8 汇总报告（待验收） ===")
     print(f"  契约 VALID {data['kpi']['valid']} / INVALID {data['kpi']['invalid']}")
     print(f"  API FAIL {data['kpi']['api_fail']} / UI WARN {data['kpi']['ui_warn']}")
+    print(f"  Midscene {data['kpi']['midscene_cases']} 条，" f"未验证 {data['kpi']['midscene_unverified']} 条")
     print(
-        f"  Midscene {data['kpi']['midscene_cases']} 条，"
-        f"未验证 {data['kpi']['midscene_unverified']} 条"
+        f"  AC 覆盖率 {data['kpi']['ac_coverage_pct']}%（本页 {data['kpi']['ac_in_page']} 条，"
+        f"缺口 {data['kpi']['ac_gaps']} 项）"
     )
-    print(f"  AC 覆盖率 {data['kpi']['ac_coverage_pct']}%（本页 {data['kpi']['ac_in_page']} 条，"
-          f"缺口 {data['kpi']['ac_gaps']} 项）")
     print(f"  -> {target}")
     hold(8, directory, args.page)
     return 0

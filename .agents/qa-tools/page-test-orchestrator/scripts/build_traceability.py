@@ -9,6 +9,7 @@
 pre_execution 输出 traceability.json，用于 step 2 的 AC 覆盖率闸门；
 post_execution 输出 traceability-final.json，用真实执行结果回填 case_ids。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -89,15 +90,11 @@ def linked_contracts(
         main = [e.get("id") for e in ui if e.get("check") == "main_container"]
         if main:
             weak.append(main[0])
-            weak_reasons.append(
-                f"{main[0]}: 页面级弱关联（主容器渲染，非 AC 专属断言，不计入覆盖）"
-            )
+            weak_reasons.append(f"{main[0]}: 页面级弱关联（主容器渲染，非 AC 专属断言，不计入覆盖）")
     return sorted(set(strong)), reasons, sorted(set(weak)), weak_reasons
 
 
-def linked_cases(
-    strong_ids: list[str], weak_ids: list[str], api_res: dict, ui_res: dict
-) -> list[str]:
+def linked_cases(strong_ids: list[str], weak_ids: list[str], api_res: dict, ui_res: dict) -> list[str]:
     found = []
     for c in api_res.get("cases") or []:
         if c.get("contract_id") in strong_ids:
@@ -109,9 +106,7 @@ def linked_cases(
     return sorted(set(found))
 
 
-def code_refs(
-    strong_ids: list[str], api: list[dict], inventory: dict, ac: dict
-) -> list[str]:
+def code_refs(strong_ids: list[str], api: list[dict], inventory: dict, ac: dict) -> list[str]:
     refs = []
     for e in api:
         if e.get("id") in strong_ids and e.get("source"):
@@ -181,14 +176,19 @@ def build(directory: Path, page: str, final: bool) -> dict:
     weak_only = [r for r in in_page if r["verdict"] == "weak_only"]
     gaps = [r for r in in_page if r["verdict"] in UNCERTAIN_VERDICTS]
     ac_contract_ids = {cid for r in matrix for cid in r["contract_ids"]}
-    orphan_contracts = sorted(
-        {e.get("id", "?") for e in api + ui} - ac_contract_ids
-    )
+    orphan_contracts = sorted({e.get("id", "?") for e in api + ui} - ac_contract_ids)
 
     sources = {}
-    for name in ("inventory.json", "contract-api.yaml", "contract-ui.yaml",
-                 "contract-validation.json", "api-results.json", "ui-results.json",
-                 "midscene-results.json", "traceability.json"):
+    for name in (
+        "inventory.json",
+        "contract-api.yaml",
+        "contract-ui.yaml",
+        "contract-validation.json",
+        "api-results.json",
+        "ui-results.json",
+        "midscene-results.json",
+        "traceability.json",
+    ):
         p = directory / name
         if p.is_file():
             sources[name] = sha256(p)
@@ -244,14 +244,17 @@ def main() -> int:
     target = directory / name
     target.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
     s = doc["summary"]
-    print(f"[traceability] {name}: AC 本页 {s['ac_in_page']} / 已覆盖 {s['covered']} "
-          f"/ 待执行 {s['pending_execution']} / 部分 {s['partial']} "
-          f"/ 未关联 {s['uncovered']} / 仅弱关联 {s['weak_only']} "
-          f"/ 孤儿契约 {s['orphan_contracts']} / 覆盖率 {s['coverage_pct']}%")
+    print(
+        f"[traceability] {name}: AC 本页 {s['ac_in_page']} / 已覆盖 {s['covered']} "
+        f"/ 待执行 {s['pending_execution']} / 部分 {s['partial']} "
+        f"/ 未关联 {s['uncovered']} / 仅弱关联 {s['weak_only']} "
+        f"/ 孤儿契约 {s['orphan_contracts']} / 覆盖率 {s['coverage_pct']}%"
+    )
     for r in doc["matrix"]:
         if r["scope"] == "in_page" and r["verdict"] in UNCERTAIN_VERDICTS:
-            print(f"[traceability]   {r['verdict']} {r['ac_id']} "
-                  f"-> 契约 {r['contract_ids']} 弱关联 {r['weak_contract_ids']}")
+            print(
+                f"[traceability]   {r['verdict']} {r['ac_id']} " f"-> 契约 {r['contract_ids']} 弱关联 {r['weak_contract_ids']}"
+            )
     return 0
 
 

@@ -9,6 +9,7 @@
 
 原则：不伪造通过、不藏问题。每条给现象 / 证据 / 根因 / 修复意见 / 来源 / 状态。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -31,9 +32,7 @@ def load_history_defects() -> list[dict]:
     result: list[dict] = []
     for path in sorted(folder.glob("*defects*.py")):
         text = path.read_text(encoding="utf-8", errors="replace")
-        matches = list(
-            re.finditer(r"""reason=["'](BUG-[A-Z0-9-]+):\s*([^"']+)["']""", text)
-        )
+        matches = list(re.finditer(r"""reason=["'](BUG-[A-Z0-9-]+):\s*([^"']+)["']""", text))
         for i, match in enumerate(matches):
             chunk = text[match.end() : matches[i + 1].start() if i + 1 < len(matches) else len(text)]
             fn = re.search(r"def\s+(\w+)\s*\(", chunk)
@@ -94,9 +93,7 @@ def aggregate_defects(api: dict) -> tuple[list[dict], list[dict]]:
         if case["verdict"] != "DEFECT":
             continue
         key = (case["path"], case["param"], case["code"])
-        rec = groups.setdefault(
-            key, {"case": case, "count": 0, "mutations": [], "leaks": set()}
-        )
+        rec = groups.setdefault(key, {"case": case, "count": 0, "mutations": [], "leaks": set()})
         rec["count"] += 1
         rec["mutations"].append(f"{case['mutation_id']}({case['kind']}={case['value']!r})")
         rec["leaks"].update(case.get("leak_markers") or [])
@@ -105,10 +102,7 @@ def aggregate_defects(api: dict) -> tuple[list[dict], list[dict]]:
     for n, ((path, param, code), rec) in enumerate(sorted(groups.items()), 1):
         case = rec["case"]
         leaks = sorted(rec["leaks"])
-        evidence = (
-            f"HTTP {case['status_code']} · {case['detail']}；"
-            f"响应片段 {case['response_excerpt'][:180]}"
-        )
+        evidence = f"HTTP {case['status_code']} · {case['detail']}；" f"响应片段 {case['response_excerpt'][:180]}"
         root = f"{case['source']}（参数 `{param}` 的读取/使用点）"
         if leaks:
             root += "；响应泄露：" + ", ".join(leaks[:4])
@@ -222,8 +216,7 @@ def build(directory: Path, page: str) -> dict:
             f"{finding['code']} · {finding['title']}",
             finding.get("detail", "")[:300],
             "确定性 DOM 几何 / 像素统计探针发现的可见异常",
-            "按证据定位到具体选择器与样式规则，修正布局或容器尺寸；"
-            "若是动画中间态，先在截图前等布局稳定再判定，避免误报。",
+            "按证据定位到具体选择器与样式规则，修正布局或容器尺寸；" "若是动画中间态，先在截图前等布局稳定再判定，避免误报。",
             "待修复" if finding.get("severity") == "critical" else "待评估",
             "qa/ui/visual_integrity.py / probe.py",
             "ui-test 终态探针 (R3/R4/R6)",
@@ -319,8 +312,7 @@ def build(directory: Path, page: str) -> dict:
             bug["doc"][:400] or f"{bug['source']} · {bug['test']}",
             bug["line_hint"] or bug["source"] + "（docstring 中已定位源码行）",
             (
-                f"按本次变异证据在 {hit['source']} 修复："
-                + hit["fix"]
+                f"按本次变异证据在 {hit['source']} 修复：" + hit["fix"]
                 if hit
                 else "按登记用例的期望行为修复；修好后 strict xfail 会 XPASS 变红，届时删除 xfail 标记。"
             ),
@@ -376,9 +368,7 @@ def main() -> int:
     doc = build(directory, args.page)
     write_json(directory / "issues.json", doc)
     s = doc["summary"]
-    print(
-        f"[issues] 汇总 {s['total']} 条（高 {s['high']} / 中 {s['medium']} / 低 {s['low']} / 信息 {s['info']}）"
-    )
+    print(f"[issues] 汇总 {s['total']} 条（高 {s['high']} / 中 {s['medium']} / 低 {s['low']} / 信息 {s['info']}）")
     print(
         f"[issues] 缺陷聚合 {s['defect_groups']} 组 / 变异 {s['mutation_cases']} 条；"
         f"历史登记 {s['history_total']} 条中本次复现 {s['reproduced_history']} 条；"

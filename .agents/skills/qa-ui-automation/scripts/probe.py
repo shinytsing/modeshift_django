@@ -491,7 +491,7 @@ def analyze(
     # 不带 URL），把它算成 critical 会让本地验收永远红，属于误报。
     def split_msgs(kind: str, msgs: list[str] | None = None) -> tuple[list[str], list[str]]:
         kept, ignored = [], []
-        for m in (msgs if msgs is not None else diagnostics.get(kind) or []):
+        for m in msgs if msgs is not None else diagnostics.get(kind) or []:
             (ignored if any(p.search(m) for p in ignore) else kept).append(m)
         return kept, ignored
 
@@ -526,9 +526,7 @@ def analyze(
     # 仍保留降级 warning（防御不丢证据）。
     raw_console = list(diagnostics.get("console") or [])
     if diagnostics.get("requestfailed"):
-        raw_console = [
-            m for m in raw_console if "Failed to load resource" not in m and "net::ERR_" not in m
-        ]
+        raw_console = [m for m in raw_console if "Failed to load resource" not in m and "net::ERR_" not in m]
     console_kept, console_ignored = split_msgs("console", raw_console)
     if console_ignored:
         known.append(

@@ -10,6 +10,7 @@
   API  path 必须能被 django.urls.resolve 解析 → 否则 DEAD_ENDPOINT / INVALID
   UI   selector 必须在真实页面命中且唯一可见 → 否则 INVALID
 """
+
 from __future__ import annotations
 
 import argparse
@@ -119,9 +120,7 @@ def derive_probe(item: dict) -> dict:
         line_no = 0
     near = "\n".join(lines[max(0, line_no - 25) : line_no + 45])
     fields: dict[str, str] = {}
-    for name, value in re.findall(
-        r"formData\.append\(\s*['\"](\w+)['\"]\s*,\s*([^)]*)\)", near
-    ):
+    for name, value in re.findall(r"formData\.append\(\s*['\"](\w+)['\"]\s*,\s*([^)]*)\)", near):
         literal = re.match(r"['\"]([^'\"]+)['\"]", value.strip())
         fields[name] = literal.group(1) if literal else "<dynamic>"
     candidates = sorted(set(re.findall(r"['\"]([a-z]+-to-[a-z]+)['\"]", text)))
@@ -198,9 +197,7 @@ def derive_mutations(path: str) -> list[dict]:
     if not source:
         return []
 
-    numeric_get = set(
-        re.findall(r"""int\(\s*request\.GET\.get\(\s*["'](\w+)["']""", source)
-    )
+    numeric_get = set(re.findall(r"""int\(\s*request\.GET\.get\(\s*["'](\w+)["']""", source))
     get_params = (
         set(re.findall(r"""request\.GET\.get\(\s*["'](\w+)["']""", source))
         | set(re.findall(r"""request\.GET\[\s*["'](\w+)["']\s*\]""", source))
@@ -265,11 +262,7 @@ def expand_endpoint_family(sources: list[dict]) -> list[dict]:
     extras: list[dict] = []
     for path in _urlconf_paths():
         family = next(
-            (
-                f
-                for f in families
-                if path.startswith(f) and "/" not in path[len(f) :].strip("/") and path != f
-            ),
+            (f for f in families if path.startswith(f) and "/" not in path[len(f) :].strip("/") and path != f),
             None,
         )
         if not family or per_family[family] >= 12:
@@ -356,9 +349,7 @@ def derive_interaction(inventory: dict) -> dict:
     text = path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
 
     endpoints = [
-        e
-        for e in inventory["static"]["endpoints"]
-        if e.get("method") == "POST" and own_name in (e.get("source") or "")
+        e for e in inventory["static"]["endpoints"] if e.get("method") == "POST" and own_name in (e.get("source") or "")
     ]
     trigger = ""
     match = re.search(
@@ -499,9 +490,7 @@ def validate(api: dict, ui: dict, inventory: dict) -> dict:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(
-            channel="chrome", headless=True, args=["--no-sandbox"]
-        )
+        browser = pw.chromium.launch(channel="chrome", headless=True, args=["--no-sandbox"])
         context = browser.new_context(viewport={"width": 1440, "height": 1000})
         context.add_cookies([cookie_for(BASE_URL, sessionid)])
         tab = context.new_page()
@@ -622,21 +611,15 @@ def build_req(inventory: dict, validation: dict, slug: str) -> str:
         "|---|---|---|---|",
     ]
     for rule in DECISION_RULES:
-        lines.append(
-            f"| {rule['id']} | {rule['when']} | {rule['must']} | {rule['from_bug']} |"
-        )
+        lines.append(f"| {rule['id']} | {rule['when']} | {rule['must']} | {rule['from_bug']} |")
     lines += [
         "",
         "**已发现偏差（自检阶段，非执行结论）**",
         "",
         "| 编号 | 现象 | 证据 |",
         "|---|---|---|",
-        f"| D1 | {len(dead)} 个继承基座端点在 URLConf 中不存在 | "
-        + ("; ".join(e["target"] for e in dead[:6]) or "无")
-        + " |",
-        f"| D2 | 运行时发现 {len(clipped)} 处文字截断 | "
-        + ("; ".join(c["selector"] for c in clipped[:4]) or "无")
-        + " |",
+        f"| D1 | {len(dead)} 个继承基座端点在 URLConf 中不存在 | " + ("; ".join(e["target"] for e in dead[:6]) or "无") + " |",
+        f"| D2 | 运行时发现 {len(clipped)} 处文字截断 | " + ("; ".join(c["selector"] for c in clipped[:4]) or "无") + " |",
         "| D3 | 接口依赖可用性需在执行阶段探测（pdf2docx / PyMuPDF 告警） | 启动日志 |",
         "",
         "**诚实口径**",
@@ -663,16 +646,10 @@ def main() -> int:
     ui = build_ui_contract(inventory)
     validation = validate(api, ui, inventory)
 
-    (directory / "contract-api.yaml").write_text(
-        yaml.safe_dump(api, allow_unicode=True, sort_keys=False), encoding="utf-8"
-    )
-    (directory / "contract-ui.yaml").write_text(
-        yaml.safe_dump(ui, allow_unicode=True, sort_keys=False), encoding="utf-8"
-    )
+    (directory / "contract-api.yaml").write_text(yaml.safe_dump(api, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    (directory / "contract-ui.yaml").write_text(yaml.safe_dump(ui, allow_unicode=True, sort_keys=False), encoding="utf-8")
     write_json(directory / "contract-validation.json", validation)
-    (directory / f"REQ-{slug}.md").write_text(
-        build_req(inventory, validation, slug), encoding="utf-8"
-    )
+    (directory / f"REQ-{slug}.md").write_text(build_req(inventory, validation, slug), encoding="utf-8")
 
     summary = validation["summary"]
     print(f"[contract] API 契约 {len(api['entries'])} 条 / UI 契约 {len(ui['entries'])} 条")

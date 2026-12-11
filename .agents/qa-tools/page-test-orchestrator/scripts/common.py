@@ -3,6 +3,7 @@
 提供：环境自愈（绕开宿主 sitecustomize shim）、Django 装配、登录会话、
 统一产物路径与读写、JUnit 输出。所有脚本都从这里 import，保证产物契约一致。
 """
+
 from __future__ import annotations
 
 import base64
@@ -74,9 +75,7 @@ def login() -> tuple[str, str]:
     user_model = get_user_model()
     user = user_model.objects.filter(username=ACCOUNT_USERNAME).first()
     if user is None:
-        user = user_model.objects.create_user(
-            username=ACCOUNT_USERNAME, password=ACCOUNT_PASSWORD
-        )
+        user = user_model.objects.create_user(username=ACCOUNT_USERNAME, password=ACCOUNT_PASSWORD)
     client = Client()
     client.force_login(user)
     return (
@@ -122,17 +121,13 @@ def write_junit(cases: list[dict], path: Path, suite: str = "page-test") -> Path
     skips = sum(1 for c in cases if c.get("status") == "SKIP")
     lines = [
         '<?xml version="1.0" encoding="utf-8"?>',
-        f'<testsuite name="{_xml_escape(suite)}" tests="{len(cases)}" '
-        f'failures="{fails}" skipped="{skips}">',
+        f'<testsuite name="{_xml_escape(suite)}" tests="{len(cases)}" ' f'failures="{fails}" skipped="{skips}">',
     ]
     for c in cases:
         name = _xml_escape(str(c.get("name", "case")))
         status = c.get("status", "PASS")
         detail = _xml_escape(str(c.get("detail", ""))[:600])
-        lines.append(
-            f'  <testcase name="{name}" classname="{_xml_escape(suite)}" '
-            f'time="{c.get("time", 0.0)}">'
-        )
+        lines.append(f'  <testcase name="{name}" classname="{_xml_escape(suite)}" ' f'time="{c.get("time", 0.0)}">')
         if status == "FAIL":
             lines.append(f'    <failure message="contract probe failed">{detail}</failure>')
         elif status == "SKIP":

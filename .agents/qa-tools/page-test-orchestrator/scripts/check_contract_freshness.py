@@ -10,6 +10,7 @@
 即使契约字节没变也要求重跑 step 1 inventory + step 2 契约并重新人工验收。
 --baseline 在 step 2 成功生成契约后调用，把当前输入固化为新基线。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -22,8 +23,10 @@ ROOT = Path(__file__).resolve().parents[4]
 BASELINE = "inputs-fingerprint.json"
 DIFF = "contract-diff.json"
 OUTPUTS = (
-    "contract-api.yaml", "contract-ui.yaml",
-    "contract-validation.json", "traceability.json",
+    "contract-api.yaml",
+    "contract-ui.yaml",
+    "contract-validation.json",
+    "traceability.json",
 )
 SKIP_PARTS = {".git", "node_modules", "venv", ".venv311", ".codex-venv", "__pycache__"}
 
@@ -66,10 +69,46 @@ def source_paths(inventory: dict) -> set[Path]:
     return out
 
 
+def _spec_files_for_page(page: str, contract_paths: set[str]) -> tuple[list[Path], set[str]]:
+    """只取与当前页面相关的 spec。
+
+    早期把整个 `test-agent/spec` 都算输入，结果是「新增别页 REQ 也会让本页契约
+    STALE」——无关页面的需求根本影响不到本页契约，这种失效是假阳性。
+    相关性判据与追溯矩阵一致：`page` 精确匹配，或 `request.path` 落在本页契约内。
+    """
+    import yaml
+
+    cases: list[Path] = []
+    req_ids: set[str] = set()
+    for f in sorted(ROOT.glob("test-agent/spec/cases/*.yaml")):
+        try:
+            doc = yaml.safe_load(f.read_text(encoding="utf-8")) or []
+        except Exception:
+            cases.append(f)  # 解析失败就保守纳入，宁可 STALE 也不要漏
+            continue
+        related = False
+        for c in doc if isinstance(doc, list) else []:
+            if not isinstance(c, dict):
+                continue
+            if str(c.get("page") or "") == page:
+                related = True
+            if (c.get("request") or {}).get("path") in contract_paths:
+                related = True
+            if related and c.get("requirement"):
+                req_ids.add(str(c["requirement"]))
+        if related:
+            cases.append(f)
+    md = [f for f in sorted(ROOT.glob("test-agent/spec/requirements/*.md")) if f.stem in req_ids]
+    return cases + md, req_ids
+
+
 def input_files(inventory: dict) -> list[Path]:
+    page = str((inventory.get("page") or {}).get("url") or "")
+    endpoints = (inventory.get("static") or {}).get("endpoints") or []
+    contract_paths = {e.get("path") for e in endpoints if e.get("path")}
     files: set[Path] = set()
-    for pattern in ("test-agent/spec/cases/*.yaml", "test-agent/spec/requirements/*.md"):
-        files.update(ROOT.glob(pattern))
+    specs, _ = _spec_files_for_page(page, contract_paths)
+    files.update(specs)
     for p in ROOT.glob("**/urls.py"):
         if not any(part in SKIP_PARTS for part in p.relative_to(ROOT).parts):
             files.add(p)
@@ -80,11 +119,7 @@ def input_files(inventory: dict) -> list[Path]:
 def fingerprint(directory: Path) -> dict:
     inventory = read_json(directory / "inventory.json") or {}
     inputs = {rel(p): sha256(p) for p in input_files(inventory)}
-    outputs = {
-        name: sha256(directory / name)
-        for name in OUTPUTS
-        if (directory / name).is_file()
-    }
+    outputs = {name: sha256(directory / name) for name in OUTPUTS if (directory / name).is_file()}
     return {
         "engine": "deterministic-input-fingerprint",
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -100,15 +135,17 @@ def diff_of(before: dict, after: dict) -> dict:
     bi, bo = before.get("inputs") or {}, before.get("outputs") or {}
     ai, ao = after.get("inputs") or {}, after.get("outputs") or {}
     changed_inputs = [
-        {"path": k, "before": bi.get(k), "after": ai.get(k),
-         "kind": "added" if k not in bi else ("removed" if k not in ai else "modified")}
+        {
+            "path": k,
+            "before": bi.get(k),
+            "after": ai.get(k),
+            "kind": "added" if k not in bi else ("removed" if k not in ai else "modified"),
+        }
         for k in sorted(set(bi) | set(ai))
         if bi.get(k) != ai.get(k)
     ]
     changed_outputs = [
-        {"path": k, "before": bo.get(k), "after": ao.get(k)}
-        for k in sorted(set(bo) | set(ao))
-        if bo.get(k) != ao.get(k)
+        {"path": k, "before": bo.get(k), "after": ao.get(k)} for k in sorted(set(bo) | set(ao)) if bo.get(k) != ao.get(k)
     ]
     return {
         "engine": "deterministic-contract-diff",
@@ -122,7 +159,8 @@ def diff_of(before: dict, after: dict) -> dict:
         "stale": bool(changed_inputs),
         "reason": (
             "需求/代码输入相对基线发生变化，必须重跑 step 1 inventory + step 2 契约并重新人工验收"
-            if changed_inputs else "输入与基线一致，契约仍新鲜"
+            if changed_inputs
+            else "输入与基线一致，契约仍新鲜"
         ),
         "action": "rebuild-contract" if changed_inputs else "none",
     }
@@ -132,10 +170,10 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--page", default="")
     parser.add_argument("--out", required=True)
-    parser.add_argument("--baseline", action="store_true",
-                        help="把当前输入指纹固化为新基线（step 2 生成契约后调用）")
-    parser.add_argument("--require-baseline", action="store_true",
-                        help="CI 用：没有既有基线就退出 4，禁止把首次运行当成 FRESH")
+    parser.add_argument("--baseline", action="store_true", help="把当前输入指纹固化为新基线（step 2 生成契约后调用）")
+    parser.add_argument(
+        "--require-baseline", action="store_true", help="CI 用：没有既有基线就退出 4，禁止把首次运行当成 FRESH"
+    )
     args = parser.parse_args()
     directory = Path(args.out)
     if not directory.is_dir():
@@ -153,9 +191,7 @@ def main() -> int:
         return 4
 
     if args.baseline or prior is None:
-        (directory / BASELINE).write_text(
-            json.dumps(current, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+        (directory / BASELINE).write_text(json.dumps(current, ensure_ascii=False, indent=2), encoding="utf-8")
         doc = {
             **diff_of(prior or current, current),
             "stale": False,
@@ -164,11 +200,11 @@ def main() -> int:
             "reason": "已写入基线" if prior is None else "step 2 生成契约后已刷新基线",
             "action": "none",
         }
-        (directory / DIFF).write_text(
-            json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8"
+        (directory / DIFF).write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(
+            f"[freshness] 基线已写入 {BASELINE}：{current['input_count']} 个输入文件 "
+            f"（其中 inventory 引用 {current['inventory_sources']} 个），产物 {len(current['outputs'])} 个"
         )
-        print(f"[freshness] 基线已写入 {BASELINE}：{current['input_count']} 个输入文件 "
-              f"（其中 inventory 引用 {current['inventory_sources']} 个），产物 {len(current['outputs'])} 个")
         return 0
 
     doc = diff_of(prior, current)
@@ -178,14 +214,13 @@ def main() -> int:
         # 结论没变就不重写：避免 generated_at 变动影响按 hash 锁定的验收记录。
         doc = old
     else:
-        (directory / DIFF).write_text(
-            json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
-    print(f"[freshness] 输入 {doc['input_count_before']} → {doc['input_count_after']}；"
-          f"变化 {len(doc['changed_inputs'])} 个，产物变化 {len(doc['changed_outputs'])} 个")
+        (directory / DIFF).write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(
+        f"[freshness] 输入 {doc['input_count_before']} → {doc['input_count_after']}；"
+        f"变化 {len(doc['changed_inputs'])} 个，产物变化 {len(doc['changed_outputs'])} 个"
+    )
     for item in doc["changed_inputs"][:20]:
-        print(f"[freshness]   {item['kind']} {item['path']} "
-              f"{str(item['before'])[:12]} → {str(item['after'])[:12]}")
+        print(f"[freshness]   {item['kind']} {item['path']} " f"{str(item['before'])[:12]} → {str(item['after'])[:12]}")
     if len(doc["changed_inputs"]) > 20:
         print(f"[freshness]   ... 另 {len(doc['changed_inputs']) - 20} 个（见 {DIFF}）")
     if doc["stale"]:
