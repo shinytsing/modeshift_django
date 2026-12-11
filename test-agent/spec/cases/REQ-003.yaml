@@ -1,0 +1,301 @@
+# REQ-003 心动链接（/tools/heart_link/）用例规格
+# 来源：test-agent/spec/requirements/REQ-003.md（代码反推 + 用户口述，非原始 PRD）
+# 追溯：request.path 与 contract-api.yaml 精确一致才计强关联；
+#       聊天室消息端点 /tools/api/chat/<room_id>/... 不在本页静态契约内，
+#       属跨页链路，矩阵中会记为未关联，需在第 2 步闸门显式说明。
+# 可执行实现：qa/api/test_heart_link_api.py、qa/ui/test_heart_link_ui.py。
+
+- id: REQ-003-01
+  title: 未匹配时页面身份与初始态正确
+  type: ui
+  # 初始态由页面 onload 的 checkActiveChatRoom() 读 status 决定：必须返回 not_found 才停在初始态。
+  request: {method: GET, path: /tools/api/heart_link/status/}
+  priority: P0
+  requirement: REQ-003
+  acceptance: [AC-1]
+  preconditions: [用户已登录]
+  tags: [ui, smoke, contract]
+  source: manual
+  derived_from: spec/requirements/REQ-003.md
+  code_files: {ui: qa/ui/test_heart_link_ui.py}
+  page: /tools/heart_link/
+  steps:
+    - 登录后打开心动链接页面
+  assertions:
+    - 标题包含「心动链接 - QAToolBox」
+    - 一级标题为「心动链接」
+    - 状态文本为「准备开始心动之旅」
+    - 描述文本为「点击下方按钮开始寻找有缘人」
+    - 「开始寻找」按钮可点击
+    - 「取消匹配」按钮不可见
+
+- id: REQ-003-02
+  title: 发起匹配后进入等待态并出现取消入口
+  type: ui
+  request: {method: POST, path: /tools/api/heart_link/create/}
+  priority: P0
+  requirement: REQ-003
+  acceptance: [AC-2]
+  preconditions: [用户已登录, 当前无等待中的请求]
+  tags: [ui, contract]
+  source: manual
+  derived_from: spec/requirements/REQ-003.md
+  code_files: {ui: qa/ui/test_heart_link_ui.py}
+  page: /tools/heart_link/
+  steps:
+    - 点击「开始寻找」
+  assertions:
+    - 状态文本变为「匹配请求已发送」
+    - 描述文本包含「正在等待其他用户响应」
+    - 「取消匹配」按钮可见
+
+- id: REQ-003-03
+  title: 已有等待请求时重复发起给出提示与取消入口
+  type: ui
+  request: {method: POST, path: /tools/api/heart_link/create/}
+  priority: P0
+  requirement: REQ-003
+  acceptance: [AC-3]
+  preconditions: [用户已登录, 后端已存在 pending 请求]
+  tags: [ui, contract]
+  source: manual
+  derived_from: spec/requirements/REQ-003.md
+  code_files: {ui: qa/ui/test_heart_link_ui.py}
+  page: /tools/heart_link/
+  steps:
+    - 先用真实 API 制造一个等待中的请求
+    - 打开页面点击「开始寻找」
+  assertions:
+    - 页面通知为「您已有一个等待中的匹配请求，请先取消当前请求」
+    - 状态文本为「您有一个等待中的匹配请求」
+    - 「取消匹配」按钮可见
+
+- id: REQ-003-04
+  title: 两个用户先后发起后共用同一活跃房间
+  type: api
+  request: {method: POST, path: /tools/api/heart_link/create/}
+  priority: P0
+  requirement: REQ-003
+  acceptance: [AC-4]
+  preconditions: [两个已登录的独立用户]
+  tags: [api, contract, e2e]
+  source: manual
+  derived_from: spec/requirements/REQ-003.md
+  code_files: {api: qa/api/test_heart_link_api.py}
+  page: /tools/heart_link/
+  steps:
+    - 用户 A 发起匹配
+    - 用户 B 发起匹配
+    - 双方查询状态
+  assertions:
+    - B 的 create 返回 matched 为 true 且带 room_id
+    - A 与 B 查询到的 room_id 相同
+    - 房间参与者恰为两人
+    - 房间状态为活跃
+
+- id: REQ-003-05
+  title: 已匹配用户再次发起走重连而不是新建
+  type: ui
+  request: {method: POST, path: /tools/api/heart_link/create/}
+  priority: P1
+  requirement: REQ-003
+  acceptance: [AC-5]
+  preconditions: [当前用户已与对端匹配]
+  tags: [ui, contract]
+  source: manual
+  derived_from: spec/requirements/REQ-003.md
+  code_files: {ui: qa/ui/test_heart_link_ui.py}
+  page: /tools/heart_link/
+  steps:
+    - 通过真实 API 完成匹配
+    - 打开页面点击「开始寻找」
+  assertions:
+    - 页面显示「发现活跃聊天室」
+    - 显示「您已有一个与…的聊天室」
+    - 出现「重进房间」链接
+    - 出现「拒绝重连并刷新」按钮
+
+- id: REQ-003-06
+  title: 取消匹配后回到初始态
+  type: ui
+  request: {method: POST, path: /tools/api/heart_link/cancel/}
+  priority: P0
+  requirement: REQ-003
+  acceptance: [AC-6]
+  preconditions: [用户已进入等待态]
+  tags: [ui, contract]
+  source: manual
+  derived_from: spec/requirements/REQ-003.md
+  code_files: {ui: qa/ui/test_heart_link_ui.py}
+  page: /tools/heart_link/
+  steps:
+    - 点击「开始寻找」
+    - 点击「取消匹配」
+  assertions:
+    - 页面通知为「已取消匹配请求」
+    - 状态文本回到「准备开始心动之旅」
+    - 「开始寻找」恢复可点击
+    - 「取消匹配」隐藏
+
+- id: REQ-003-07
+  title: 等待超过十分钟后页面提示过期并复位
+  type: ui
+  request: {method: GET, path: /tools/api/heart_link/status/}
+  priority: P1
+  requirement: REQ-003
+  acceptance: [AC-7]
+  preconditions: [用户已进入等待态, pending 请求创建时间早于 10 分钟]
+  tags: [ui, contract]
+  source: manual
+  derived_from: spec/requirements/REQ-003.md
+  code_files: {ui: qa/ui/test_heart_link_ui.py}
+  page: /tools/heart_link/
+  steps:
+    - 进入等待态
+    - 把 pending 请求创建时间改为 11 分钟前
+    - 等待页面轮询
+  assertions:
+    - 页面通知包含「匹配请求已过期」
+    - 状态文本回到「准备开始心动之旅」
+
+- id: REQ-003-08
+  title: 匹配后 A 发送的消息 B 能读到同一条
+  type: api
+  request: {method: POST, path: /tools/api/chat/<room_id>/send/}
+  priority: P0
+  requirement: REQ-003
+  acceptance: [AC-8]
+  preconditions: [A 与 B 已匹配到同一房间]
+  tags: [api, contract, e2e, cross_page]
+  source: manual
+  derived_from: spec/requirements/REQ-003.md
+  code_files: {api: qa/api/test_heart_link_api.py}
+  page: /tools/heart_link/
+  steps:
+    - A 在共用房间发送一条唯一文本
+    - B 读取该房间消息
+  assertions:
+    - A 的发送返回 200 且内容一致
+    - B 读到的消息包含该 id 与相同内容
+    - B 读到的 sender 为 A
+    - B 视角 is_own 为 false
+
+- id: REQ-003-09
+  title: 匹配后 B 发送的消息 A 能读到同一条
+  type: api
+  request: {method: GET, path: /tools/api/chat/<room_id>/messages/}
+  priority: P0
+  requirement: REQ-003
+  acceptance: [AC-9]
+  preconditions: [A 与 B 已匹配到同一房间]
+  tags: [api, contract, e2e, cross_page]
+  source: manual
+  derived_from: spec/requirements/REQ-003.md
+  code_files: {api: qa/api/test_heart_link_api.py}
+  page: /tools/heart_link/
+  steps:
+    - B 在共用房间发送一条唯一文本
+    - A 读取该房间消息
+  assertions:
+    - B 的发送返回 200 且内容一致
+    - A 读到的消息包含该 id 与相同内容
+    - A 读到的 sender 为 B
+
+- id: REQ-003-10
+  title: 聊天室页面对参与者可见已发送消息
+  type: ui
+  priority: P0
+  requirement: REQ-003
+  acceptance: [AC-10]
+  preconditions: [A 与 B 已匹配, A 已在房间内发送消息]
+  tags: [ui, smoke, cross_page]
+  source: manual
+  derived_from: spec/requirements/REQ-003.md
+  code_files: {ui: qa/ui/test_heart_link_ui.py}
+  page: /tools/heart_link/chat/
+  steps:
+    - A 打开匹配后的聊天室页面
+  assertions:
+    - 页面标题包含「心动聊天」
+    - 消息文本在页面上可见
+
+- id: REQ-003-11
+  title: 非参与者不能读写房间消息
+  type: api
+  request: {method: GET, path: /tools/api/chat/<room_id>/messages/}
+  priority: P0
+  requirement: REQ-003
+  acceptance: [AC-11]
+  preconditions: [A 与 B 已匹配, C 为第三方用户]
+  tags: [api, contract, e2e, cross_page]
+  source: manual
+  derived_from: spec/requirements/REQ-003.md
+  code_files: {api: qa/api/test_heart_link_api.py}
+  page: /tools/heart_link/
+  steps:
+    - C 读取该房间消息
+    - C 向该房间发送消息
+  assertions:
+    - 读取返回 403
+    - 发送返回 403
+
+- id: REQ-003-12
+  title: 结束房间后双方都读不到也发不进
+  type: api
+  request: {method: POST, path: /tools/api/heart_link/cleanup/}
+  priority: P1
+  requirement: REQ-003
+  acceptance: [AC-12]
+  preconditions: [A 与 B 已匹配]
+  tags: [api, contract, e2e]
+  source: manual
+  derived_from: spec/requirements/REQ-003.md
+  code_files: {api: qa/api/test_heart_link_api.py}
+  page: /tools/heart_link/
+  steps:
+    - A 调用 cleanup 并 force_end 结束房间
+    - A 与 B 分别读取消息
+    - A 与 B 分别尝试发送
+  assertions:
+    - cleanup 返回聊天室已结束
+    - 双方读取均返回 410
+    - 双方发送均返回 410
+
+- id: REQ-003-13
+  title: 未登录访问心动链接接口被导向登录
+  type: api
+  request: {method: POST, path: /tools/api/heart_link/create/}
+  priority: P1
+  requirement: REQ-003
+  acceptance: [AC-13]
+  preconditions: [未登录会话]
+  tags: [api, smoke]
+  source: manual
+  derived_from: spec/requirements/REQ-003.md
+  code_files: {api: qa/api/test_heart_link_api.py}
+  page: /tools/heart_link/
+  steps:
+    - 匿名 POST 创建请求
+  assertions:
+    - 返回 302
+    - Location 为登录入口并携带 next 参数
+
+- id: REQ-003-14
+  title: 密码搜寻跳转到数字匹配页面
+  type: ui
+  request: {method: POST, path: /tools/api/number-match/}
+  priority: P2
+  requirement: REQ-003
+  acceptance: [AC-14]
+  preconditions: [用户已登录]
+  tags: [ui, contract]
+  source: manual
+  derived_from: spec/requirements/REQ-003.md
+  code_files: {ui: qa/ui/test_heart_link_ui.py}
+  page: /tools/heart_link/
+  steps:
+    - 点击「密码搜寻」
+  assertions:
+    - URL 变为 /tools/number-match/
+    - 页面标题包含「数字匹配」
+    - 页面有「数字匹配」标题

@@ -65,6 +65,8 @@ SCRIPTS = {
 TARGET_ENV = os.environ.get("PAGE_TEST_ENV", "").strip().lower()
 READONLY = os.environ.get("PAGE_TEST_READONLY", "").strip().lower() in ("1", "true", "yes")
 IS_LOCAL_TARGET = BASE_URL.startswith(("http://localhost", "http://127.0.0.1"))
+# 执行入口：cli=旧脚本薄壳（默认，行为不变），pytest=契约走 pytest 套件（CI 推荐）
+ENGINE = os.environ.get("PAGE_TEST_ENGINE", "cli").strip().lower()
 
 
 def build_scope() -> list[dict]:
@@ -291,6 +293,35 @@ def _review_traceability(directory: Path) -> None:
               f"{diff.get('reason', '')}")
 
 
+def _waiver_doc(directory: Path, page: str = "") -> tuple[str, list[str], bool]:
+    """返回 (豁免正文, 声明的缺口 id 列表, 是否要求逐项声明)。
+
+    豁免来源优先级：环境变量 > git 里的逐页豁免文件。两者都是人写的，机器不生成。
+    文件来源必须在 `# gaps: a, b, c` 一行里声明覆盖哪些缺口，当前缺口要全部被声明；
+    否则缺口集合一变，旧豁免就会静默放行一批没人看过的缺口。
+    环境变量来源无法声明，按「一次性、当次生效」处理，不做集合校验。
+    """
+    env = os.environ.get("QA_TRACE_WAIVER", "").strip()
+    if env:
+        return env, [], False
+    key = slugify(page) if page else directory.name
+    path = WAIVERS / f"{key}.txt"
+    if not path.is_file():
+        return "", [], True
+    text = path.read_text(encoding="utf-8")
+    declared: list[str] = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("# gaps:"):
+            declared = [p.strip() for p in stripped[len("# gaps:"):].split(",") if p.strip()]
+            break
+    return text.strip(), declared, True
+
+
+def _waiver_text(directory: Path, page: str = "") -> str:
+    return _waiver_doc(directory, page)[0]
+
+
 def trace_gate(directory: Path, page: str = "") -> dict | None:
     """step 2 批准前的覆盖闸门：有缺口必须显式豁免并留痕，不能静默放过。"""
     path = directory / "traceability.json"
@@ -300,29 +331,33 @@ def trace_gate(directory: Path, page: str = "") -> dict | None:
     if not gaps:
         print("[gate] AC 覆盖闸门：无缺口")
         return None
-    waiver = _waiver_text(directory, page)
+    waiver, declared, strict = _waiver_doc(directory, page)
+    target = WAIVERS / ((slugify(page) if page else directory.name) + ".txt")
     if not waiver:
         raise SystemExit(
             "[gate] AC 覆盖闸门拒绝验收："
             f"{len(gaps)} 项缺口未着落（{', '.join(gaps[:12])}{' ...' if len(gaps) > 12 else ''}）。\n"
             "  补齐 spec AC 或契约/用例后重跑第 2 步；确属可接受范围时二选一：\n"
             f"    QA_TRACE_WAIVER='逐项理由' <同一批准命令>\n"
-            f"    或写入 {WAIVERS / ((slugify(page) if page else directory.name) + '.txt')}（随 PR review，CI 直接读）"
+            f"    或写入 {target}（随 PR review，CI 直接读）"
         )
-    print(f"[gate] AC 覆盖闸门：{len(gaps)} 项缺口按人工豁免放行，理由已留痕 -> {waiver[:200]}")
-    return {"reason": waiver, "gaps": gaps}
-
-
-def _waiver_text(directory: Path, page: str = "") -> str:
-    """豁免来源优先级：环境变量 > git 里的逐页豁免文件。两者都是人写的，机器不生成。"""
-    env = os.environ.get("QA_TRACE_WAIVER", "").strip()
-    if env:
-        return env
-    key = slugify(page) if page else directory.name
-    path = WAIVERS / f"{key}.txt"
-    if path.is_file():
-        return path.read_text(encoding="utf-8").strip()
-    return ""
+    if strict and not declared:
+        raise SystemExit(
+            f"[gate] AC 覆盖闸门拒绝验收：{target} 缺少 `# gaps:` 声明行。\n"
+            "  豁免必须逐项列出覆盖的缺口 id，否则缺口集合变化时会静默放行。"
+        )
+    undeclared = [g for g in gaps if g not in declared] if strict else []
+    if undeclared:
+        raise SystemExit(
+            "[gate] AC 覆盖闸门拒绝验收：豁免文件未声明以下缺口，说明缺口集合已变化。\n"
+            f"  未声明 {len(undeclared)} 项：{', '.join(undeclared[:12])}"
+            f"{' ...' if len(undeclared) > 12 else ''}\n"
+            f"  逐项确认后更新 {target} 的 `# gaps:` 行，或补齐 spec/契约。"
+            "不许沿用旧豁免静默放行。"
+        )
+    print(f"[gate] AC 覆盖闸门：{len(gaps)} 项缺口按人工豁免放行"
+          f"{'（全部已声明）' if strict else '（环境变量豁免，当次生效）'}，理由已留痕")
+    return {"reason": waiver, "gaps": gaps, "declared": declared}
 
 
 def seed_baseline(directory: Path, slug: str) -> bool:
@@ -524,9 +559,17 @@ def gate_verdict(directory: Path, page: str = "") -> dict:
     tpath = directory / "traceability.json"
     if tpath.is_file():
         gaps = _trace_gaps(read_json(tpath))
-        waiver = _waiver_text(directory, page)
-        add("ac-coverage", not gaps or bool(waiver),
-            f"缺口 {len(gaps)} 项" + ("（已豁免，理由见 trace_waiver）" if gaps and waiver else ""))
+        waiver, declared, strict = _waiver_doc(directory, page)
+        undeclared = [g for g in gaps if g not in declared] if strict else []
+        ok = not gaps or (bool(waiver) and not undeclared and (declared or not strict))
+        detail = f"缺口 {len(gaps)} 项"
+        if gaps and waiver and not undeclared:
+            detail += "（已豁免）"
+        elif undeclared:
+            detail += f"，其中 {len(undeclared)} 项未在豁免中声明"
+        elif gaps and waiver and strict and not declared:
+            detail += "，豁免文件缺少 `# gaps:` 声明"
+        add("ac-coverage", ok, detail)
     else:
         add("ac-coverage", False, "traceability.json 缺失")
 
@@ -592,7 +635,7 @@ def health_check() -> None:
         raise SystemExit(f"[orchestrator] 本地服务不可用：{exc}\n请先启动 runserver")
 
 
-def run(command: list[str], label: str, timeout: int = 600) -> None:
+def run(command: list[str], label: str, timeout: int = 600, allowed=(0,)) -> None:
     env = dict(os.environ)
     env.pop("PYTHONPATH", None)  # 子脚本统一在干净环境执行
     print(f"\n=== {label} ===")
@@ -607,7 +650,7 @@ def run(command: list[str], label: str, timeout: int = 600) -> None:
     tail = (proc.stdout or "").strip().splitlines()
     for line in tail[-14:]:
         print("  " + line)
-    if proc.returncode != 0:
+    if proc.returncode not in allowed:
         print((proc.stderr or "")[-2500:])
         raise SystemExit(f"[orchestrator] {label} 失败（exit {proc.returncode}）")
 
@@ -847,6 +890,34 @@ def main() -> int:
         6: ["node", str(SCRIPTS["midscene"]), str(directory)],
         7: [python, str(SCRIPTS["issues"]), *common_args],
     }
+    if ENGINE == "pytest":
+        # 同一份契约、同一个引擎，换成 pytest 入口：CI 只留一套 junit 与一份报告。
+        # 结果仍写 api-results.json / ui-results.json，追溯矩阵不改读取逻辑。
+        # 测试路径必须排在自定义选项之前：pytest 先解析已知参数，
+        # 未知参数要等该目录的 conftest 加载完才校验。
+        pytest_base = [python, "-m", "pytest", "-c", "qa/pytest.ini"]
+        commands[3] = [
+            *pytest_base,
+            "qa/contract/test_contract_api.py",
+            "--contract-layer",
+            "api",
+            "--contract-dir",
+            str(directory),
+            "-q",
+            f"--junitxml={directory / 'junit-api.xml'}",
+        ]
+        commands[4] = [
+            *pytest_base,
+            "qa/contract/test_contract_ui.py",
+            "--contract-layer",
+            "ui",
+            "--contract-dir",
+            str(directory),
+            "--browser-channel",
+            "chrome",
+            "-q",
+            f"--junitxml={directory / 'junit-ui.xml'}",
+        ]
     if args.ci:
         # CI 上产物目录是空的，基线指纹与豁免说明必须从 git 里的副本还原。
         seed_baseline(directory, slug)
@@ -867,7 +938,15 @@ def main() -> int:
             print(f"[gate] {n}/8 {STEP_LABELS[n]} 已验收，复用产物")
             continue
         # VLM 逐条 aiAssert 会多次重试，超时上限单独放宽；超时即视为该步失败，不伪造通过。
-        run(commands[n], f"{n}/8 {STEP_LABELS[n]}", timeout=1800 if n == 6 else 600)
+        # pytest 入口下，第 3/4 步的「有用例失败」是结果不是崩溃：
+        # exit 1 = 有失败用例，exit 5 = 无用例被收集，两者都让步骤走完再在闸门里看判决。
+        allowed = (0, 1, 5) if ENGINE == "pytest" and n in (3, 4) else (0,)
+        run(
+            commands[n],
+            f"{n}/8 {STEP_LABELS[n]}",
+            timeout=1800 if n == 6 else 600,
+            allowed=allowed,
+        )
         if n == 2:
             run(
                 [python, str(SCRIPTS["traceability"]), *trace_args],
