@@ -39,30 +39,6 @@ FAILURE_EVIDENCE_DIR = Path(__file__).resolve().parents[2] / "qa" / "artifacts" 
 _JPEG_QUALITY = 55
 
 
-@pytest.fixture(scope="session")
-def browser_type_launch_args(browser_type_launch_args):
-    """给浏览器补上 CI 需要的启动参数。
-
-    - ``--disable-dev-shm-usage``：runner 的 /dev/shm 只有 64MB，默认共享内存
-      在 Three.js 页面渲染时会耗尽，浏览器进程卡死后 Playwright 命令永不返回
-      （表现为 pytest-timeout 里 MainThread 停在 run_until_complete）。
-    - ``--use-angle=swiftshader --enable-unsafe-swiftshader``：runner 没有 GPU，
-      /resume-3d/ 这类 WebGL 页面需要软件光栅化走 ANGLE，否则 canvas 初始化挂住。
-    本机带 GPU 时这些参数会被忽略，不影响本地结果。
-    """
-    return {
-        **browser_type_launch_args,
-        "args": [
-            *browser_type_launch_args.get("args", []),
-            "--disable-dev-shm-usage",
-            "--use-gl=angle",
-            "--use-angle=swiftshader",
-            "--enable-unsafe-swiftshader",
-        ],
-    }
-
-
-# 在页面里镜像原生 alert，保留原生调用。仅测试期注入，不改产品代码。
 _ALERT_MIRROR_JS = r"""
 (() => {
   if (window.__qaAlertMirrorInstalled) return;
