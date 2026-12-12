@@ -20,7 +20,10 @@ jobs:
   qa:
     name: API contracts and UI smoke
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 15 分钟在格式化门禁修好后才够用：此前 black 步骤先失败，全量套件根本没跑完过。
+    # 实测 qa/api + qa/ui 全量约 11.5 分钟，加依赖安装 3 分钟已贴到 15 分钟上限，
+    # 超时会被判 cancelled 而不是 failure，容易误读成并发取消。
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
@@ -51,6 +54,20 @@ jobs:
         # ubuntu-latest already supplies browser system libraries. Playwright 1.40's
         # --with-deps helper asks Ubuntu 24.04 for the retired libasound2 package.
         run: python -m playwright install chromium
+
+      # runner 只有 7GB 内存：Django 侧 import torch / easyocr 就吃掉 1.5-2GB，
+      # 再叠加 chromium 与 pytest-playwright 的 context，UI 阶段跑到一半浏览器进程
+      # 会被 OOM 杀掉。此时 Playwright 的 node driver 已经发过命令，Python 侧
+      # 就永远停在 run_until_complete —— 2026-12-12 连续四轮 CI 都是这个表现
+      # （pytest-timeout 抓到的堆栈：MainThread 卡在 select，driver 子进程已死）。
+      # 加 4GB swap 是成本最低的止血，先让进程活下来再看测试本身的结论。
+      - name: Add swap to survive browser memory spikes
+        run: |
+          sudo fallocate -l 4G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h
 
       - name: Check formatting for changed Python files
         shell: bash

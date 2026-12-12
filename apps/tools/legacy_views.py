@@ -2764,7 +2764,9 @@ def get_chat_messages_api(request, room_id):
                 # 自己发送的消息：检查对方是否已读
                 # 尝试两种方式检查已读状态
                 other_user = chat_room.user2 if request.user == chat_room.user1 else chat_room.user1
-                is_read = message.is_read_by_user(other_user) or message.is_read
+                # 单人房间 user2 为空：没有"对方"，已读只认消息自身的 is_read，
+                # 否则 is_read_by_user(None) 会访问 None.id 抛 AttributeError → 整个读消息接口 500。
+                is_read = (message.is_read_by_user(other_user) if other_user else False) or message.is_read
             else:
                 # 对方发送的消息：检查自己是否已读
                 is_read = message.is_read_by_user(request.user) or message.is_read
@@ -3109,7 +3111,9 @@ def get_active_chat_rooms_api(request):
         active_rooms = []
         for room in user_rooms:
             # 检查房间是否真的活跃（有用户在线）
-            participants = room.participants
+            # ChatRoom 没有 participants 属性（只有 user1 / user2 两个外键），
+            # 这里原本直接取 room.participants，任何有活跃房间的用户都会拿到 500。
+            participants = [room.user1] + ([room.user2] if room.user2 else [])
             online_participants = []
 
             for participant in participants:

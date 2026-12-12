@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>页面测试总览</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--fg:#171a21;--mut:#697386;--bd:#e3e6ec;--ok:#0f9d58;--ok-bg:#e8f6ee;--warn:#c77700;--warn-bg:#fff4e0;--bad:#d33a3a;--bad-bg:#fdeaea;--info:#2f6fdb;--info-bg:#eaf1fd;--code:#f2f4f7;--shadow:0 1px 3px rgba(20,28,45,.06)}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1014;--card:#171a20;--fg:#e9ecf1;--mut:#98a0ad;--bd:#2a2f38;--ok:#4ade80;--ok-bg:#12291c;--warn:#fbbf24;--warn-bg:#2b2110;--bad:#f87171;--bad-bg:#2c1618;--info:#7aa7ff;--info-bg:#152135;--code:#20242c;--shadow:0 1px 3px rgba(0,0,0,.3)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 22px 60px}
+.hero{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:24px 26px;box-shadow:var(--shadow)}
+.eyebrow{font-size:11px;letter-spacing:.14em;color:var(--info);font-weight:600}
+h1{margin:8px 0 6px;font-size:23px;font-weight:650;letter-spacing:-.01em}
+.sub{color:var(--mut);font-size:13px}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.badge{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--bd);background:var(--code);color:var(--mut)}
+.badge.info{color:var(--info);background:var(--info-bg);border-color:transparent}
+.badge.ok{color:var(--ok);background:var(--ok-bg);border-color:transparent}
+.badge.warn{color:var(--warn);background:var(--warn-bg);border-color:transparent}
+.badge.bad{color:var(--bad);background:var(--bad-bg);border-color:transparent}
+.kpis{display:flex;gap:10px;overflow-x:auto;padding:16px 0 4px;scrollbar-width:thin}
+.kpi{flex:0 0 auto;min-width:118px;background:var(--card);border:1px solid var(--bd);border-radius:11px;padding:12px 14px;box-shadow:var(--shadow)}
+.kpi .n{font-size:22px;font-weight:650;line-height:1.2}
+.kpi .l{font-size:11px;color:var(--mut);margin-top:3px;white-space:nowrap}
+.kpi.bad .n{color:var(--bad)}.kpi.warn .n{color:var(--warn)}.kpi.ok .n{color:var(--ok)}.kpi.info .n{color:var(--info)}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin:18px 0 14px;border-bottom:1px solid var(--bd);padding-bottom:0}
+.tab{border:0;background:transparent;color:var(--mut);padding:9px 14px;font-size:13px;cursor:pointer;border-bottom:2px solid transparent;font-family:inherit}
+.tab:hover{color:var(--fg)}
+.tab.on{color:var(--info);border-bottom-color:var(--info);font-weight:600}
+.tab .cnt{font-size:11px;margin-left:6px;padding:1px 6px;border-radius:8px;background:var(--code);color:var(--mut)}
+.panel{display:none}.panel.on{display:block}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:18px 20px;margin-bottom:14px;box-shadow:var(--shadow)}
+.card.pad{padding:16px 18px}
+.sec-title{font-size:14px;font-weight:650;margin:4px 0 12px;display:flex;align-items:center;gap:8px}
+.sec-title .dim{font-weight:400;font-size:12px;color:var(--mut)}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl th{text-align:left;color:var(--mut);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--bd);white-space:nowrap}
+.tbl td{padding:9px 10px;border-bottom:1px solid var(--bd);vertical-align:top}
+.tbl tr:last-child td{border-bottom:0}
+.tbl td:first-child{white-space:nowrap}
+.tbl .mono,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;word-break:break-all}
+.pill{display:inline-block;font-size:11px;padding:2px 8px;border-radius:6px;font-weight:600;white-space:nowrap}
+.pill.ok{color:var(--ok);background:var(--ok-bg)}.pill.bad{color:var(--bad);background:var(--bad-bg)}
+.pill.warn{color:var(--warn);background:var(--warn-bg)}.pill.info{color:var(--info);background:var(--info-bg)}
+.pill.mut{color:var(--mut);background:var(--code)}
+.note{background:var(--code);border-left:3px solid var(--info);border-radius:6px;padding:10px 13px;font-size:12.5px;color:var(--mut);margin-bottom:14px}
+.note b{color:var(--fg)}
+.hl{border-left:3px solid var(--info);padding:8px 12px;margin-bottom:8px;background:var(--code);border-radius:0 6px 6px 0;font-size:13px}
+.hl.bad{border-left-color:var(--bad)}.hl.warn{border-left-color:var(--warn)}
+.empty{color:var(--mut);font-size:13px;padding:14px;text-align:center}
+details{margin:6px 0;border:1px solid var(--bd);border-radius:8px;overflow:hidden}
+summary{cursor:pointer;padding:9px 12px;font-size:12.5px;background:var(--code);list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"▸ ";color:var(--mut)}
+details[open] summary::before{content:"▾ "}
+.ev{padding:11px 13px;font:11.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-all;color:var(--mut)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:820px){.grid2{grid-template-columns:1fr}}
+.shot{width:100%;border:1px solid var(--bd);border-radius:9px;cursor:zoom-in;display:block}
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;z-index:99;padding:24px;cursor:zoom-out}
+.lightbox.on{display:flex}.lightbox img{max-width:100%;max-height:100%;border-radius:6px}
+.md{font-size:12.5px;line-height:1.7;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mut)}
+.md h3{color:var(--fg);font-size:14px;margin:16px 0 8px;font-family:inherit}
+.md table{width:100%;border-collapse:collapse;margin:8px 0;font-family:inherit}
+.md th,.md td{border:1px solid var(--bd);padding:6px 9px;text-align:left;font-size:12px}
+.md th{background:var(--code);color:var(--fg)}
+.issue{border:1px solid var(--bd);border-left:4px solid var(--mut);border-radius:9px;padding:12px 14px;margin-bottom:10px;background:var(--card)}
+.issue.high{border-left-color:var(--bad)}.issue.medium{border-left-color:var(--warn)}
+.issue.low{border-left-color:var(--info)}.issue.info{border-left-color:var(--mut)}
+.issue .ih{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.issue .it{font-weight:650;font-size:13px;flex:1;min-width:240px}
+.issue .body{margin-top:9px;font-size:12.5px}
+.issue .kv{display:grid;grid-template-columns:88px 1fr;gap:6px 10px;margin-top:6px}
+.issue .kv b{color:var(--mut);font-weight:600;font-size:12px}
+.fix{background:var(--code);border-radius:7px;padding:10px 12px;font:11.5px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word;color:var(--fg)}
+footer{color:var(--mut);font-size:11.5px;text-align:center;margin-top:26px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="eyebrow">PAGE-TEST ORCHESTRATOR · 编排器 + 3 个工具模块</div>
+    <h1 id="title">页面测试总览</h1>
+    <div class="sub" id="subtitle"></div>
+    <div class="badges" id="badges"></div>
+  </header>
+  <section class="kpis" id="kpis"></section>
+  <nav class="tabs" id="tabs"></nav>
+  <main>
+    <section class="panel" id="p-overview"></section>
+    <section class="panel" id="p-issues"></section>
+    <section class="panel" id="p-contract"></section>
+    <section class="panel" id="p-api"></section>
+    <section class="panel" id="p-ui"></section>
+    <section class="panel" id="p-midscene"></section>
+    <section class="panel" id="p-trace"></section>
+    <section class="panel" id="p-req"></section>
+  </main>
+  <footer>自包含报告 · 截图已内嵌 · 无外部依赖 · 所有结论来自本次真实执行</footer>
+</div>
+<div class="lightbox" id="lb"><img id="lbimg" alt="放大截图"></div>
+<script type="application/json" id="report-data">%%DATA_JSON%%</script>
+<script>
+(function(){
+  var raw=document.getElementById('report-data').textContent;
+  if(raw.indexOf('%%DATA')>=0){document.getElementById('title').textContent='报告模板（未注入数据）';return;}
+  var D=JSON.parse(raw);
+  var $=function(s){return document.querySelector(s)};
+  var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+  var pill=function(v){
+    var m={VALID:'ok',PASS:'ok',WARN:'warn',FAIL:'bad',INVALID:'bad',DEAD_ENDPOINT:'bad','未验证':'mut',HEALED:'info',
+           '待修复':'bad','本次已复现':'warn','待评估':'warn','本次未复现（需人工复核）':'mut',
+           'DEFECT':'bad',covered:'ok',pending_execution:'mut',partial:'warn',uncovered:'bad',
+           weak_only:'warn',out_of_page:'mut',FRESH:'ok',STALE:'bad'};
+    return '<span class="pill '+(m[v]||'mut')+'">'+esc(v)+'</span>';
+  };
+  var K=D.kpi;
+  var vlmSkipped=D.midscene.status==='skipped';
+  $('#title').textContent='页面测试总览 · '+D.name;
+  $('#subtitle').textContent='页面 '+D.page+' · 生成于 '+D.generated_at+' · '+D.base_url;
+  $('#badges').innerHTML=[
+    ['info','编排器 + 3 个工具模块'],['ok','契约自检闸门'],['ok','API + UI 真实执行'],
+    [vlmSkipped?'warn':'ok',vlmSkipped?'Midscene VLM 未验证':'Midscene VLM 已真实执行'],['','登录：force_login 注入会话']
+  ].map(function(x){return '<span class="badge '+x[0]+'">'+esc(x[1])+'</span>'}).join('');
+
+  $('#kpis').innerHTML=[
+    [K.contract_total,'契约条目',''],[K.valid,'VALID','ok'],[K.invalid,'INVALID','bad'],
+    [K.api_cases,'API 用例',''],[K.api_fail,'API FAIL','bad'],
+    [K.ui_cases,'UI 用例',''],[K.ui_warn,'UI WARN','warn'],
+    [K.midscene_cases,'语义用例',''],[K.midscene_unverified,'未验证',K.midscene_unverified?'warn':'ok'],
+    [K.geometry_groups,'几何组','info'],
+    [K.ac_coverage_pct+'%','AC 覆盖率',K.ac_gaps?'warn':'ok'],
+    [K.issues_total,'问题集合','warn'],[K.defect_groups,'缺陷组','bad']
+  ].map(function(x){return '<div class="kpi '+x[2]+'"><div class="n">'+x[0]+'</div><div class="l">'+esc(x[1])+'</div></div>'}).join('');
+
+  var tabs=[
+    {id:'overview',label:'总览结论',cnt:D.highlights.length},
+    {id:'issues',label:'问题集合与修复意见',cnt:D.issues.summary.total},
+    {id:'contract',label:'契约有效性',cnt:K.contract_total},
+    {id:'api',label:'API 结果',cnt:K.api_cases},
+    {id:'ui',label:'UI 结果',cnt:K.ui_cases},
+    {id:'midscene',label:'Midscene 生成/自愈',cnt:K.midscene_cases},
+    {id:'trace',label:'需求追溯矩阵',cnt:(D.traceability&&D.traceability.matrix?D.traceability.matrix.length:0)},
+    {id:'req',label:'需求与口径',cnt:4}
+  ];
+  $('#tabs').innerHTML=tabs.map(function(t,i){
+    return '<button class="tab'+(i===0?' on':'')+'" data-p="'+t.id+'">'+esc(t.label)+'<span class="cnt">'+t.cnt+'</span></button>';
+  }).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(b){
+    b.onclick=function(){
+      Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.remove('on')});
+      Array.prototype.forEach.call(document.querySelectorAll('.panel'),function(x){x.classList.remove('on')});
+      b.classList.add('on');$('#p-'+b.dataset.p).classList.add('on');
+    };
+  });
+  $('#p-overview').classList.add('on');
+
+  /* ---------- 总览 ---------- */
+  (function(){
+    var h='<div class="card"><div class="sec-title">本次结论 <span class="dim">自动汇总，非人工润色</span></div>';
+    h+=D.highlights.map(function(x,i){
+      var cls=/FAIL|根因|死链|INVALID/.test(x)?'bad':(/WARN|未验证|截断/.test(x)?'warn':'');
+      return '<div class="hl '+cls+'">'+(i+1)+'. '+esc(x)+'</div>';
+    }).join('');
+    h+='<div class="note" style="margin-top:14px"><b>闸门口径</b>：'+esc(D.validation.gate)+
+       '。契约自检只回答「依据是否成立」，端点行为由执行阶段回答；两者不混。</div>';
+    h+='<div class="grid2">';
+    h+='<div><div class="sec-title">代码 inventory</div><table class="tbl"><tbody>'+
+       '<tr><th>view 模板链</th><td class="mono">'+esc(D.inventory.template_chain.join(' -> '))+'</td></tr>'+
+       '<tr><th>静态 fetch 端点</th><td>'+D.inventory.static_endpoints+' 条（含继承基座）</td></tr>'+
+       '<tr><th>运行时 XHR</th><td>'+D.inventory.runtime_xhr+' 条</td></tr>'+
+       '<tr><th>主容器</th><td class="mono">'+esc(D.inventory.main_selector)+'</td></tr>'+
+       '</tbody></table></div>';
+    h+='<div><div class="sec-title">四层诚实口径</div><table class="tbl"><thead><tr><th>层级</th><th>状态</th><th>说明</th></tr></thead><tbody>'+
+       D.scope.map(function(s){return '<tr><td><b>'+esc(s.layer)+'</b></td><td>'+pill(s.status)+'</td><td>'+esc(s.detail)+'</td></tr>'}).join('')+
+       '</tbody></table></div></div>';
+    h+='</div>';
+    $('#p-overview').innerHTML=h;
+  })();
+
+  /* ---------- 问题集合与修复意见 ---------- */
+  (function(){
+    var I=D.issues;
+    if(!I){$('#p-issues').innerHTML='<div class="empty">本次未生成问题集合。</div>';return;}
+    var h='<div class="note"><b>口径</b>：'+esc(I.note)+'</div>';
+    h+='<div class="card pad"><div class="sec-title">问题汇总 <span class="dim">按严重度 · 共 '+I.summary.total+' 条</span></div>'+
+       '<table class="tbl"><tbody>'+
+       '<tr><th>历史登记缺陷</th><td>'+I.summary.history_total+' 条，本次复现 '+I.summary.reproduced_history+' 条</td></tr>'+
+       '<tr><th>参数变异</th><td>'+I.summary.mutation_cases+' 条，聚合 '+I.summary.defect_groups+' 组缺陷</td></tr>'+
+       '<tr><th>带修复意见</th><td>'+I.summary.with_fix+' / '+I.summary.total+' 条</td></tr>'+
+       '<tr><th>严重度分布</th><td>高 '+I.summary.high+' · 中 '+I.summary.medium+' · 低 '+I.summary.low+' · 信息 '+I.summary.info+'</td></tr>'+
+       '</tbody></table></div>';
+    var groups={high:[],medium:[],low:[],info:[]};
+    I.issues.forEach(function(x){(groups[x.severity]||groups.info).push(x)});
+    var label={high:'高 · 需修复',medium:'中 · 需处理',low:'低 / 观察项',info:'信息 / 待验证'};
+    ['high','medium','low','info'].forEach(function(sev){
+      var list=groups[sev]; if(!list.length)return;
+      h+='<div class="sec-title" style="margin-top:20px">'+esc(label[sev])+' <span class="dim">'+list.length+' 条</span></div>';
+      h+=list.map(function(x){
+        var s='<div class="issue '+esc(x.severity)+'"><div class="ih">'+
+          '<span class="mono" style="color:var(--mut)">'+esc(x.id)+'</span>'+
+          '<span class="it">'+esc(x.title)+'</span>'+pill(x.status)+'</div>';
+        s+='<div class="body"><div class="kv">'+
+          '<b>类别</b><div>'+esc(x.category)+'</div>'+
+          '<b>现象 / 证据</b><div>'+esc(x.evidence)+'</div>'+
+          '<b>根因定位</b><div class="mono">'+esc(x.root_cause)+'</div>'+
+          '<b>发现方式</b><div>'+esc(x.how_found)+'</div>'+
+          '<b>代码来源</b><div class="mono">'+esc(x.source)+'</div>'+
+          '</div>';
+        if(x.fix){s+='<div style="margin-top:10px"><b style="font-size:12px;color:var(--mut)">修复意见</b>'+
+          '<div class="fix" style="margin-top:5px">'+esc(x.fix)+'</div></div>';}
+        return s+'</div></div>';
+      }).join('');
+    });
+    $('#p-issues').innerHTML=h;
+  })();
+
+  /* ---------- 契约有效性 ---------- */
+  (function(){
+    var v=D.validation,h='';
+    h+='<div class="note"><b>自检规则</b>：API path 用 django.urls.resolve 验真；UI selector 用真实 Chrome 验命中且唯一可见。'+
+       '只有 VALID 条目才会派生用例。</div>';
+    h+='<div class="card"><div class="sec-title">INVALID 单列 <span class="dim">依据不成立，不派生任何用例</span></div>';
+    if(!v.invalid_details.length){h+='<div class="empty">本次没有 INVALID 条目。</div>';}
+    else{
+      h+='<table class="tbl"><thead><tr><th>ID</th><th>层</th><th>目标</th><th>原因</th><th>证据</th><th>代码来源</th></tr></thead><tbody>'+
+        v.invalid_details.map(function(e){return '<tr><td class="mono">'+esc(e.id)+'</td><td>'+esc(e.layer)+'</td><td class="mono">'+esc(e.target)+'</td><td>'+pill(e.reason)+'</td><td>'+esc(e.evidence)+'</td><td class="mono">'+esc(e.source)+'</td></tr>'}).join('')+
+        '</tbody></table>';
+    }
+    h+='</div><div class="card"><div class="sec-title">全部契约条目 <span class="dim">'+v.summary.valid+' VALID / '+v.summary.invalid+' INVALID</span></div>'+
+       '<table class="tbl"><thead><tr><th>ID</th><th>层</th><th>目标</th><th>状态</th><th>原因</th><th>证据</th><th>来源</th></tr></thead><tbody>'+
+       v.entries.map(function(e){return '<tr><td class="mono">'+esc(e.id)+'</td><td>'+esc(e.layer)+'</td><td class="mono">'+esc(e.target)+'</td><td>'+pill(e.status)+'</td><td class="mono">'+esc(e.reason)+'</td><td>'+esc(e.evidence)+'</td><td class="mono">'+esc(e.source)+'</td></tr>'}).join('')+
+       '</tbody></table></div>';
+    h+='<div class="card"><div class="sec-title">页面特征 → 必测项决策表 <span class="dim">两个 bug 已抽象成 R1 / R2</span></div>'+
+       '<table class="tbl"><thead><tr><th>规则</th><th>触发条件</th><th>必测项</th><th>来源 bug</th></tr></thead><tbody>'+
+       v.decision_rules.map(function(r){return '<tr><td class="mono">'+esc(r.id)+'</td><td>'+esc(r.when)+'</td><td>'+esc(r.must)+'</td><td class="mono">'+esc(r.from_bug)+'</td></tr>'}).join('')+
+       '</tbody></table></div>';
+    $('#p-contract').innerHTML=h;
+  })();
+
+  /* ---------- API ---------- */
+  (function(){
+    var a=D.api,h='';
+    h+='<div class="note"><b>执行范围</b>：'+esc(a.scope)+'。契约用例 PASS '+a.summary.passed+' / FAIL '+a.summary.failed+
+       '；INVALID 契约跳过 '+a.summary.invalid_skipped+' 条（不派生用例）。'+
+       '源码派生参数变异 '+(a.summary.mutation_cases||0)+' 条 → DEFECT '+(a.summary.defects||0)+
+       ' 条 / 可疑静默接受 '+(a.summary.silent_accepts||0)+' 条（R7/R8，探测在事务中强制回滚）。</div>';
+    if(a.dependency_findings.length){
+      h+='<div class="card"><div class="sec-title">接口依赖可用性根因 <span class="dim">决策表 R2</span></div>'+
+        a.dependency_findings.map(function(f){return '<div class="hl bad"><b>'+esc(f.module)+'</b>（import 名 '+esc(f.import_name||f.module)+'）→ '+esc(f.conclusion)+
+        '<div class="mono" style="margin-top:6px;color:var(--mut)">声明 '+f.declared_in_pyproject+' / 已安装 '+f.installed_in_current_venv+' · '+esc(f.evidence)+'</div></div>'}).join('')+'</div>';
+    }
+    h+='<div class="card"><div class="sec-title">契约派生的 API 用例 <span class="dim">点开看响应片段</span></div>';
+    h+=a.cases.map(function(c){
+      var extra=(c.root_cause?' · 根因 '+esc(c.root_cause):'')+(c.probe_limitation?' · 探针限制：'+esc(c.probe_limitation):'');
+      return '<details><summary>'+pill(c.verdict)+' <b class="mono">'+esc(c.name)+'</b> <span class="pill mut">HTTP '+c.status_code+'</span> '+esc(c.detail)+extra+'</summary>'+
+        '<div class="ev">来源: '+esc(c.source)+'\n规则: '+esc((c.rules||[]).join(', '))+'\n探测方式: '+esc(c.probe_kind)+'\n响应: '+esc(c.response_excerpt)+'</div></details>';
+    }).join('');
+    h+='</div>';
+    var mc=a.mutation_cases||[];
+    if(mc.length){
+      h+='<div class="card"><div class="sec-title">源码派生参数变异明细 <span class="dim">R7/R8 · '+mc.length+' 条，由 view 源码自动派生，非手写</span></div>';
+      h+=mc.map(function(c){
+        return '<details><summary>'+pill(c.verdict)+' <b class="mono">'+esc(c.name)+'</b> <span class="pill mut">HTTP '+c.status_code+'</span> '+esc(c.detail)+'</summary>'+
+          '<div class="ev">来源: '+esc(c.source)+'\n规则: '+esc((c.rules||[]).join(', '))+
+          '\n变异: '+esc(c.kind)+' '+esc(c.param)+'='+esc(JSON.stringify(c.value))+
+          '\n判定码: '+esc(c.code)+'\n响应: '+esc(c.response_excerpt)+
+          (c.fix?'\n修复意见: '+esc(c.fix):'')+'</div></details>';
+      }).join('');
+      h+='</div>';
+    }
+    $('#p-api').innerHTML=h;
+  })();
+
+  /* ---------- UI ---------- */
+  (function(){
+    var u=D.ui,h='';
+    h+='<div class="note"><b>证据规范</b>：'+esc(u.scope)+'。等 #pageLoader 隐藏 + 主容器可见 + 字体两帧后才截终态图；'+
+       '布局稳定等待：'+(u.layout_stability&&u.layout_stability.stable?'已收敛':'未收敛（如实记录）')+
+       '（'+esc((u.layout_stability||{}).rule||'')+'）。'+
+       'PASS '+u.summary.passed+' / WARN '+u.summary.warned+' / FAIL '+u.summary.failed+'。</div>';
+    var ls=u.layout_stability||{};
+    h+='<details style="margin-bottom:14px"><summary>布局稳定性采样序列（'+(ls.samples||[]).length+' 次 · '+esc(ls.note||'')+'）</summary>'+
+       '<div class="ev">'+esc((ls.samples||[]).join('\n'))+'</div></details>';
+    h+='<div class="grid2">';
+    h+='<div class="card"><div class="sec-title">契约派生的 UI 用例</div><table class="tbl"><thead><tr><th>ID</th><th>检查</th><th>结论</th><th>详情</th></tr></thead><tbody>'+
+       u.cases.map(function(c){return '<tr><td class="mono">'+esc(c.name)+'</td><td>'+esc(c.check)+'</td><td>'+pill(c.verdict)+'</td><td>'+esc(c.detail)+'</td></tr>'}).join('')+
+       '</tbody></table>';
+    h+='<div class="sec-title" style="margin-top:16px">已知问题 / 白名单 <span class="dim">不藏问题，单列</span></div>';
+    h+=u.known_issues.length?u.known_issues.map(function(k){return '<div class="mono" style="font-size:11.5px;color:var(--mut);padding:4px 0">'+esc(JSON.stringify(k))+'</div>'}).join(''):'<div class="empty">本次无白名单过滤项</div>';
+    h+='</div>';
+    h+='<div class="card"><div class="sec-title">终态截图 <span class="dim">点击放大</span></div>'+
+       (u.screenshot_b64?'<img class="shot" src="'+u.screenshot_b64+'" alt="终态截图">':'<div class="empty">截图未生成</div>')+
+       '<div class="mono" style="margin-top:10px;color:var(--mut)">主容器 '+esc(JSON.stringify(u.snapshot.mainContent||{}))+'</div>'+
+       '<div class="mono" style="margin-top:6px;color:var(--mut)">文字截断 '+esc(JSON.stringify(u.snapshot.clippedText||[]))+'</div></div>';
+    h+='</div>';
+    h+='<div class="card"><div class="sec-title">确定性探针 findings <span class="dim">DOM 几何 + 像素统计，零 VLM</span></div>'+
+       (u.probe_findings.length?u.probe_findings.map(function(f){return '<div class="hl '+(f.severity==='critical'?'bad':'warn')+'">'+pill(f.severity)+' <b>'+esc(f.code)+'</b> '+esc(f.title)+'<div class="mono" style="margin-top:4px;color:var(--mut)">'+esc(f.detail)+'</div></div>'}).join(''):'<div class="empty">无 findings</div>')+'</div>';
+    var it=u.interaction;
+    if(it){
+      h+='<div class="card"><div class="sec-title">交互 / 网络异常分支 <span class="dim">R5/R6 · '+esc(it.side_effect_protection||'')+'</span></div>'+
+         '<table class="tbl"><tbody>'+
+         '<tr><th>结论</th><td>'+pill(it.verdict)+' '+esc(it.detail)+'</td></tr>'+
+         '<tr><th>触发按钮</th><td class="mono">'+esc(it.trigger_selector)+' · clicked='+it.clicked+'</td></tr>'+
+         '<tr><th>拦截端点</th><td class="mono">'+esc(it.endpoint)+'</td></tr>'+
+         '<tr><th>原生 alert</th><td class="mono">'+esc(JSON.stringify(it.dialogs||[]))+'</td></tr>'+
+         '<tr><th>DOM 可见错误</th><td class="mono">'+esc(JSON.stringify(it.visible_errors||[]))+'</td></tr>'+
+         '</tbody></table>';
+      if(u.interaction_screenshot_b64){
+        h+='<div class="sec-title" style="margin-top:14px">网络异常终态截图 <span class="dim">点击放大</span></div>'+
+           '<img class="shot" src="'+u.interaction_screenshot_b64+'" alt="网络异常终态截图">';
+      }
+      h+='</div>';
+    }
+    $('#p-ui').innerHTML=h;
+  })();
+
+  /* ---------- Midscene ---------- */
+  (function(){
+    var m=D.midscene,s=D.semantic,h='',vp=m.vlm||{},va=vp.attempts||[];
+    h+='<div class="note"><b>状态 '+esc(m.status)+'</b>：'+esc(m.reason||'已配置 VLM 并真实执行')+
+       '。生成 '+m.generated_cases+' 条，未验证 '+m.summary.unverified+' 条，HEALED '+m.summary.healed+' 条。'+
+       (vlmSkipped?'':' VLM 通道：'+esc(vp.provider||'—')+' / '+esc(vp.active_model||vp.model||'—')+'。')+
+       '确定性几何/像素结果由 ui-test 提供，不依赖 VLM。</div>';
+    if(va.length){
+      h+='<div class="card"><div class="sec-title">VLM 通道探测 <span class="dim">真实请求，按优先级自动降级；不写入密钥</span></div>'+
+         '<table class="tbl"><thead><tr><th>通道</th><th>免费</th><th>结果</th><th>HTTP</th><th>说明</th></tr></thead><tbody>'+
+         va.map(function(a){return '<tr><td class="mono">'+esc(a.id)+'</td><td>'+(a.free?'是':'否')+'</td><td>'+
+           pill(a.result==='passed'?'PASS':(a.result==='failed'?'FAIL':'WARN'))+'</td><td>'+esc(a.http||'—')+
+           '</td><td>'+esc(String(a.reason||'').slice(0,140))+'</td></tr>'}).join('')+
+         '</tbody></table></div>';
+    }
+    h+='<div class="grid2">';
+    h+='<div class="card"><div class="sec-title">生成 <span class="dim">从契约自动派生，非手写</span></div>'+
+       '<div class="mono" style="color:var(--mut);margin-bottom:10px">来源：'+esc(s.derived_from.join(' / '))+'</div>'+
+       s.derivation_rules.map(function(r){return '<div class="hl">'+esc(r)+'</div>'}).join('')+'</div>';
+    h+='<div class="card"><div class="sec-title">自愈闭环 <span class="dim">逻辑完整，本次 '+(m.self_heal.validated?'已验证':'未验证')+'</span></div>'+
+       '<table class="tbl"><tbody>'+
+       '<tr><th>实现状态</th><td>'+pill(m.self_heal.implemented?'PASS':'FAIL')+'</td></tr>'+
+       '<tr><th>最大重试</th><td>'+m.self_heal.max_retry+'</td></tr>'+
+       '<tr><th>硬约束</th><td>'+esc(m.self_heal.guardrail)+'</td></tr>'+
+       '<tr><th>确定性层</th><td>'+esc(m.deterministic_layer.provided_by)+' · '+esc(m.deterministic_layer.status)+'</td></tr>'+
+       '</tbody></table>'+
+       '<div class="sec-title" style="margin-top:14px">Guardrails</div>'+
+       (m.guardrails||[]).map(function(g){return '<div class="mono" style="font-size:11.5px;color:var(--mut);padding:3px 0">· '+esc(g)+'</div>'}).join('')+'</div>';
+    h+='</div>';
+    h+='<div class="card"><div class="sec-title">语义用例与自愈留痕</div>'+
+       '<table class="tbl"><thead><tr><th>ID</th><th>类型</th><th>判定</th><th>重试</th><th>来源</th><th>描述</th></tr></thead><tbody>'+
+       m.cases.map(function(c){return '<tr><td class="mono">'+esc(c.id)+'</td><td>'+esc(c.type)+'</td><td>'+pill(c.verdict)+'</td><td>'+c.attempts+'</td><td class="mono">'+esc(c.source)+'</td><td>'+esc(c.prompt)+'</td></tr>'}).join('')+
+       '</tbody></table>'+
+       '<div class="note" style="margin-top:12px"><b>留痕字段</b>：每条用例记录 original_prompt / final_prompt / attempts / healing_trace；'+
+       'VLM 可用时每步写入 assert_failed → fact_recheck → rephrase_and_replan → final_fail。'+
+       (vlmSkipped
+         ? '本次 VLM 不可用，healing_trace 为空，如实标注，不生成假的通过记录。'
+         : '本次 VLM 已真实执行；healing_trace 仅在断言失败并触发事实复核时写入，PASS 用例不伪造自愈记录。')+
+       '</div></div>';
+    $('#p-midscene').innerHTML=h;
+  })();
+
+  /* ---------- 需求追溯矩阵 ---------- */
+  (function(){
+    var T=D.traceability,h='';
+    if(!T||!T.matrix||!T.matrix.length){
+      $('#p-trace').innerHTML='<div class="empty">本次未生成追溯矩阵（traceability.json 缺失）。</div>';return;
+    }
+    var S=T.summary||{},rows=T.matrix.filter(function(r){return r.scope==='in_page'});
+    var out=T.matrix.filter(function(r){return r.scope!=='in_page'});
+    h+='<div class="note"><b>口径</b>：关联全部确定性计算，无模型参与。'+
+       '强关联 = request.path 命中契约或契约 source 含 AC 编号；'+
+       '页面级主容器检查只算弱关联，单列且不计入覆盖率。'+
+       'stage '+esc(T.stage)+' · spec 目录 '+esc(T.spec_dir)+'。</div>';
+    h+='<div class="card pad"><div class="sec-title">覆盖概况 <span class="dim">本页 '+S.ac_in_page+' 条 AC</span></div>'+
+       '<table class="tbl"><tbody>'+
+       '<tr><th>AC 覆盖率</th><td><b>'+S.coverage_pct+'%</b>（已覆盖 '+S.covered+' / 本页 '+S.ac_in_page+'）</td></tr>'+
+       '<tr><th>待执行</th><td>'+S.pending_execution+' 条（契约已就位，执行结果未产生，pre_execution 正常）</td></tr>'+
+       '<tr><th>部分覆盖</th><td>'+S.partial+' 条（执行后仍无用例）</td></tr>'+
+       '<tr><th>未关联 AC</th><td>'+S.uncovered+' 条 · 仅弱关联 '+S.weak_only+' 条</td></tr>'+
+       '<tr><th>孤儿契约</th><td>'+S.orphan_contracts+' 条（代码反推的契约无 AC 依据，需补需求）</td></tr>'+
+       '<tr><th>缺口合计</th><td>'+S.gap_count+' 项（step 2 批准必须逐项补或显式豁免留痕）</td></tr>'+
+       '</tbody></table></div>';
+    h+='<div class="card"><div class="sec-title">本页追溯矩阵 <span class="dim">AC → 契约 → 用例 → 代码</span></div>'+
+       '<table class="tbl"><thead><tr><th>AC</th><th>标题/验收点</th><th>优先级</th><th>判定</th><th>契约</th><th>用例</th><th>代码来源</th></tr></thead><tbody>'+
+       rows.map(function(r){
+         return '<tr><td class="mono">'+esc(r.ac_id)+'</td>'+
+           '<td>'+esc((r.acceptance||[]).join(', ')||r.requirement||'')+'</td>'+
+           '<td>'+esc(r.priority||'')+'</td><td>'+pill(r.verdict)+'</td>'+
+           '<td class="mono">'+esc((r.contract_ids||[]).join(', ')||'—')+
+             ((r.weak_contract_ids||[]).length?'<div style="color:var(--warn)">弱 '+esc(r.weak_contract_ids.join(','))+'</div>':'')+'</td>'+
+           '<td>'+((r.verdict==='weak_only')?'仅页面级':((r.case_ids||[]).length+' 条'))+'</td>'+
+           '<td class="mono">'+esc((r.code_refs||[]).slice(0,3).join(', ')||'—')+'</td></tr>';
+       }).join('')+'</tbody></table></div>';
+    var gaps=rows.filter(function(r){return ['uncovered','weak_only','partial'].indexOf(r.verdict)>=0});
+    h+='<div class="card"><div class="sec-title">覆盖缺口 <span class="dim">不藏在通过数里</span></div>';
+    if(!gaps.length){h+='<div class="empty">本页 AC 无缺口。</div>';}
+    else{
+      h+=gaps.map(function(r){
+        return '<div class="hl '+(r.verdict==='uncovered'?'bad':'warn')+'">'+pill(r.verdict)+' <b class="mono">'+esc(r.ac_id)+'</b> '+
+          esc((r.acceptance||[]).join(', '))+'<div class="mono" style="margin-top:4px;color:var(--mut)">'+
+          esc(r.scope_reason)+' · '+((r.link_reasons||[]).join(' / ')||'无强关联依据')+'</div></div>';
+      }).join('');
+    }
+    if((S.orphan_contract_ids||[]).length){
+      h+='<div class="sec-title" style="margin-top:14px">孤儿契约 <span class="dim">有实现无需求依据</span></div>'+
+         '<div class="mono" style="font-size:11.5px;color:var(--mut);line-height:1.9">'+esc(S.orphan_contract_ids.join(', '))+'</div>';
+    }
+    h+='</div>';
+    if(out.length){
+      h+='<details><summary>非本页 AC（'+out.length+' 条，不计入本次覆盖率）</summary><div class="ev">'+
+         esc(out.map(function(r){return r.ac_id+' · '+(r.page||r.requirement||'')+' · '+r.scope_reason}).join('\n'))+'</div></details>';
+    }
+    h+='<div class="note"><b>说明</b>：'+(T.notes||[]).map(function(n){return esc(n)}).join('<br>')+'</div>';
+    $('#p-trace').innerHTML=h;
+  })();
+
+  /* ---------- 需求与口径 ---------- */
+  (function(){
+    function md2html(md){
+      var lines=md.split('\n'),out=[],i=0;
+      while(i<lines.length){
+        var l=lines[i];
+        if(/^\|/.test(l)){
+          var rows=[];
+          while(i<lines.length&&/^\|/.test(lines[i])){rows.push(lines[i]);i++}
+          var body=rows.filter(function(r){return !/^\|[\s\-|:]+\|$/.test(r)});
+          if(!body.length)continue;
+          out.push('<table><thead><tr>'+body[0].split('|').slice(1,-1).map(function(c){return '<th>'+esc(c.trim())+'</th>'}).join('')+'</tr></thead><tbody>'+
+            body.slice(1).map(function(r){return '<tr>'+r.split('|').slice(1,-1).map(function(c){return '<td>'+esc(c.trim())+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table>');
+          continue;
+        }
+        if(/^# /.test(l)){out.push('<h3>'+esc(l.slice(2))+'</h3>')}
+        else if(/^> /.test(l)){out.push('<div class="note">'+esc(l.slice(2))+'</div>')}
+        else if(/^- /.test(l)){out.push('<div>· '+esc(l.slice(2))+'</div>')}
+        else if(l.trim()){out.push('<div>'+esc(l)+'</div>')}
+        i++;
+      }
+      return out.join('');
+    }
+    var h='<div class="card"><div class="sec-title">反推需求文件 <span class="dim">REQ-'+esc(D.name)+'.md · 反推非原始 PRD</span></div><div class="md">'+md2html(D.req_md)+'</div></div>';
+    h+='<div class="card"><div class="sec-title">诚实口径与未验证项</div>'+
+       '<table class="tbl"><thead><tr><th>层级</th><th>状态</th><th>说明</th></tr></thead><tbody>'+
+       D.scope.map(function(s){return '<tr><td><b>'+esc(s.layer)+'</b></td><td>'+pill(s.status)+'</td><td>'+esc(s.detail)+'</td></tr>'}).join('')+
+       '</tbody></table>'+
+       '<div class="note" style="margin-top:12px"><b>未验证</b>：'+
+       (vlmSkipped?'Midscene 真实 VLM 判定与自愈、':'')+'CI runner 执行、生产环境。'+
+       '<b>修复状态</b>：问题集合共 '+D.issues.summary.total+' 条（带修复意见 '+D.issues.summary.with_fix+
+       ' 条），逐条状态见「问题集合与修复意见」Tab；本报告只给依据与修复意见，不擅自改动产品代码。</div></div>';
+    $('#p-req').innerHTML=h;
+  })();
+
+  /* 灯箱 */
+  Array.prototype.forEach.call(document.querySelectorAll('.shot'),function(img){
+    img.onclick=function(){$('#lbimg').src=img.src;$('#lb').classList.add('on')};
+  });
+  $('#lb').onclick=function(){this.classList.remove('on')};
+})();
+</script>
+</body>
+</html>

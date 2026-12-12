@@ -10,6 +10,11 @@ on:
       - "urls.py"
       - "views.py"
       - "qa_framework/**"
+      - "test-agent/spec/**"
+      - "qa/baselines/**"
+      - "qa/waivers/**"
+      - ".agents/qa-tools/page-test-orchestrator/**"
+      - ".agents/skills/qa-api-automation/**"
       - ".github/workflows/qa-framework.yml"
   push:
     branches: [main, develop]
@@ -19,8 +24,18 @@ on:
       - "urls.py"
       - "views.py"
       - "qa_framework/**"
+      - "test-agent/spec/**"
+      - "qa/baselines/**"
+      - "qa/waivers/**"
+      - ".agents/qa-tools/page-test-orchestrator/**"
+      - ".agents/skills/qa-api-automation/**"
       - ".github/workflows/qa-framework.yml"
   workflow_dispatch:
+    inputs:
+      page:
+        description: 要跑的页面路径（需已有 qa/baselines/<slug>/ 基线）
+        required: true
+        default: /tools/heart_link/
 
 permissions:
   contents: read
@@ -104,7 +119,7 @@ jobs:
         if: always()
         continue-on-error: true
         run: |
-          python ../.agents/skills/qa-html-report/scripts/render_report.py \
+          python ../.agents/qa-tools/qa-html-report/scripts/render_report.py \
             --project "ModeShift · 质量看板" \
             --title "API 契约测试报告 (qa_framework)" \
             --subtitle "CI 批次：接口契约、业务逻辑与已登记缺陷；含源码、断言点与覆盖率。" \
@@ -124,3 +139,69 @@ jobs:
           name: qa-framework-reports
           path: qa_framework/reports/
           if-no-files-found: warn
+
+  # 页面契约门禁：把本地 8 步链路的前 3 步（inventory / 契约 / API 探测）搬进 CI。
+  # 这里没有人工，所以用 --ci：不 hold，按落盘产物算机器判据，退出码即结论。
+  # 第 4-8 步（UI / Midscene / 报告）仍走人工批次，本 job 不宣称整链通过。
+  page-contract:
+    name: Page contract gate (steps 1-3, machine)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    env:
+      PYTHONPATH: ${{ github.workspace }}
+      PAGE_TEST_BASE_URL: http://127.0.0.1:8000
+      PAGE_TEST_ENV: ci
+      PAGE: ${{ github.event.inputs.page || '/tools/heart_link/' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: ./.github/actions/install-minimal-deps
+
+      # 第 1 步 inventory 要跑真实浏览器观察运行时 XHR / DOM，不能只装 import 层。
+      - name: Install Chromium for runtime DOM observation
+        run: python -m playwright install chromium
+
+      # 链路的 login() 走 django.test.Client().force_login()，需要可写的本地库。
+      - name: Migrate database
+        run: python manage.py migrate --noinput
+
+      - name: Start Django target
+        shell: bash
+        run: |
+          python manage.py runserver 127.0.0.1:8000 --noreload > /tmp/django-page-contract.log 2>&1 &
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:8000/health/ >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/django-page-contract.log
+          exit 1
+
+      # 基线指纹与豁免说明从 git 里的 qa/baselines、qa/waivers 读；
+      # runner 上产物目录是空的，缺基线会直接退出 4，不会静默判 FRESH。
+      - name: Run page contract gate
+        run: |
+          python .agents/qa-tools/page-test-orchestrator/scripts/run_all.py \
+            --page "$PAGE" --ci --steps 1-3
+
+      - name: Publish gate summary
+        if: always()
+        run: |
+          python .agents/qa-tools/page-test-orchestrator/scripts/render_ci_summary.py \
+            --page "$PAGE" --summary-file "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload page contract evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: page-contract-evidence
+          path: qa/artifacts/page-test/
+          if-no-files-found: warn
+          retention-days: 14

@@ -47,7 +47,7 @@ from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
-DEFAULT_TEMPLATE = HERE / "template.html"
+DEFAULT_TEMPLATE = HERE.parent / "assets" / "template.html"
 VERSION = "1.0.0"
 
 _STATUS_ORDER = ("passed", "failed", "error", "xfail", "skipped")

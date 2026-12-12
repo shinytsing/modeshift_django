@@ -1,0 +1,24 @@
+{
+  "engine": "deterministic-input-fingerprint",
+  "generated_at": "2026-12-11T03:21:29+00:00",
+  "page": "/tools/heart_link/",
+  "inputs": {
+    "apps/grading/urls.py": "6100167f7bc579ed43d85c0683bfb1fd08732ebfa9079abd6b1278b64077b0e5",
+    "apps/share/urls.py": "573a0fafc36ec41f9da202191ca499fb72ec0a3462db78fb92e5947343ed18f6",
+    "apps/tools/urls.py": "a4fde68e31040fdefb0a24914ad7575550eae7833830c9a08c3b89794bb55e55",
+    "apps/users/urls.py": "da1d1655b0d1711284e0ce8c70f381b396cf3e6785fdd6bc58cd2bcbf2330017",
+    "templates/base.html": "2f510634d662171f4d6c752241ea44ea024bdf020b9957c183c95dcae4a17ff7",
+    "templates/tools/heart_link.html": "dd71f1ddcfa0107776af33e3d86a76f5d515597f9b89bd65fda38d7448d0be16",
+    "test-agent/spec/cases/REQ-003.yaml": "2b5d711e6ae146fb1009b5a90beaa607853ef79ba57faa6f9f143ed147872df0",
+    "test-agent/spec/requirements/REQ-003.md": "702cbed4e336738fffa32d72c88bb1c6a06d8947c9f4ab83f2d9fce8743f7043",
+    "urls.py": "5673ccc368647d49494f0ebd1985920f9a0a5fd8683c7f1bb6420857b31f94c0"
+  },
+  "outputs": {
+    "contract-api.yaml": "29fd2c63a3f3aecda4139bee7be8029182c760d2cb5dcaf5919b2b16c95ccc0a",
+    "contract-ui.yaml": "ba5b62ea199e6df6856d928f31c13e4b79fcaf236f9c1d8931bfa5e615652305",
+    "contract-validation.json": "1666f0f2e9d1ca1e8fff1610d875afcd34aa394003ab2f651f16303603f5baac",
+    "traceability.json": "a8c0ecab1f378d6b3e0833d5eecdaac30bbc7ed9b305fb0a6a18fe7d4ebc44a6"
+  },
+  "input_count": 9,
+  "inventory_sources": 2
+}

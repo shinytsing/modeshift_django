@@ -28,11 +28,19 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
 from playwright.sync_api import Page, expect
+
+_ROOT = Path(__file__).resolve().parents[2]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
+from qa.support import real_session  # noqa: E402
 
 PAGE_PATH = "/tools/food_randomizer/"
 PURE_RANDOM_API = "**/tools/api/food-randomizer/pure-random/"
@@ -48,48 +56,17 @@ def _in_orm_thread(fn, *args):
 
 
 def _create_session(_base_url: str):
-    import os
+    """在真实开发库建会话。
 
-    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.development")
-    import django
-    from django.apps import apps
-
-    if not apps.ready:
-        django.setup()
-
-    from django.contrib.auth import get_user_model
-    from django.db import connections
-    from django.test import Client
-
-    user_model = get_user_model()
-    ident = uuid4().hex
-    user = user_model.objects.create_user(
-        username=f"qa-ui-{ident[:12]}",
-        email=f"qa-e2e-{ident}@example.invalid",
-        password="qa-ui-only",
-    )
-    client = Client()
-    client.force_login(user)
-    sessionid = client.cookies["sessionid"].value
-    connections.close_all()
-    return user.pk, sessionid
+    必须走独立进程：同一次 pytest 里跑过 django_db 用例后，本进程连接指向
+    test_xxx，进程内 force_login 写的是测试库，runserver 看不到，页面会跳登录页。
+    见 qa/support/real_session.py。
+    """
+    return real_session.create_session("qa-ui")
 
 
 def _delete_user(pk: int):
-    import os
-
-    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.development")
-    import django
-    from django.apps import apps
-
-    if not apps.ready:
-        django.setup()
-
-    from django.contrib.auth import get_user_model
-    from django.db import connections
-
-    get_user_model().objects.filter(pk=pk).delete()
-    connections.close_all()
+    real_session.delete_user(pk)
 
 
 def _ok_payload() -> dict:
@@ -138,6 +115,24 @@ def _pick(page: Page, element_id: str) -> None:
     page.locator(f'label[for="{element_id}"]').click()
 
 
+def _capture_pure_random_requests(page: Page) -> list[str]:
+    """开始记录发往 pure-random 的 POST body，返回按到达顺序增长的列表。
+
+    不用 ``page.expect_response``：它只在一个固定等待窗口里匹配，服务端变慢时
+    会在窗口内超时，而请求其实已经发出。本地全量跑出现过 ``Timeout 15000ms``，
+    同一用例单独跑必过 —— 属于测量方式不稳，不是产品问题。监听 request 事件
+    不会漏记，也不依赖响应时间。
+    """
+    bodies: list[str] = []
+
+    def record(request) -> None:
+        if "pure-random" in request.url and request.method == "POST":
+            bodies.append(request.post_data or "")
+
+    page.on("request", record)
+    return bodies
+
+
 def _wait_animation_end(page: Page, timeout: int = 15000) -> None:
     """等加载动画真正结束再截图。
 
@@ -156,9 +151,10 @@ def _wait_animation_end(page: Page, timeout: int = 15000) -> None:
 def ui_page(page: Page, base_url: str, django_db_blocker):
     """用 force_login 注入 sessionid，绕过注册 UI；测试结束按 pk 精确删除临时用户。
 
-    必须 unblock 访问**真实 development 库**：runserver 也读这个库，session 才共享。
-    不能用 @pytest.mark.django_db，那会切到独立 test database，登录态对服务端不可见。
-    pytest-django 的 blocker 是全局 patch，子线程 ORM 同样受它限制，需显式 unblock。
+    建会话与删用户都在**独立进程**里跑（qa/support/real_session.py），库名由
+    manage.py 重新解析，永远指向 runserver 读的那个真实库。本进程的连接在跑过
+    django_db 用例后已指向 test_xxx，在这里 force_login 写的 session 服务端看不到。
+    不能用 @pytest.mark.django_db，那会切到独立 test database。
     """
     with django_db_blocker.unblock():
         pk, sessionid = _in_orm_thread(_create_session, base_url)
@@ -211,15 +207,16 @@ def test_AC2_AC3_筛选控件完整且默认值正确(ui_page: Page, evidence):
 def test_AC4_开始选择把所选菜系与餐种带入请求(ui_page: Page, evidence):
     """REQ-002-02：AC-4。走真实 pure-random 接口，验证前后端连通。"""
     page = ui_page
+    bodies = _capture_pure_random_requests(page)
     _pick(page, "chinese")
     _pick(page, "dinner")
-    with page.expect_response(lambda r: "pure-random" in r.url and r.request.method == "POST", timeout=15000) as info:
-        page.locator("#startButton").click()
-    body = json.loads(info.value.request.post_data)
+    page.locator("#startButton").click()
+    expect(page.locator("#resultContainer")).to_be_visible(timeout=20000)
+    assert bodies, "点击开始后没有发出 pure-random 请求"
+    body = json.loads(bodies[0])
     assert body["cuisine_type"] == "chinese", body
     assert body["meal_type"] == "dinner", body
     assert body["exclude_recent"] is True, body
-    _wait_animation_end(page)
     evidence.capture("真实接口返回后的终态（chinese / dinner / exclude_recent）")
 
 
@@ -257,15 +254,16 @@ def test_AC6_纯随机忽略筛选条件(ui_page: Page, evidence):
     """REQ-002-05：AC-6。"""
     page = ui_page
     _mock_pure_random(page, _ok_payload())
+    bodies = _capture_pure_random_requests(page)
     _pick(page, "chinese")
     _pick(page, "dinner")
-    with page.expect_response(lambda r: "pure-random" in r.url and r.request.method == "POST", timeout=15000) as info:
-        page.locator("#pureRandomButton").click()
-    body = json.loads(info.value.request.post_data)
+    page.locator("#pureRandomButton").click()
+    expect(page.locator("#resultContainer")).to_be_visible(timeout=20000)
+    assert bodies, "点击「朕随便」后没有发出 pure-random 请求"
+    body = json.loads(bodies[0])
     assert body["cuisine_type"] == "all", body
     assert body["meal_type"] == "all", body
     assert body["exclude_recent"] is True, body
-    _wait_animation_end(page)
     evidence.capture("纯随机请求返回后的终态（all / all / exclude_recent）")
 
 
@@ -358,15 +356,16 @@ def test_AC10_心情价格与饮食禁忌应影响推荐请求(ui_page: Page, ev
     """REQ-002-09：AC-10。期望正确行为，当前实现应红 —— strict xfail 保留证据。"""
     page = ui_page
     _mock_pure_random(page, _ok_payload())
+    bodies = _capture_pure_random_requests(page)
     _pick(page, "mood_excited")
     _pick(page, "price_high")
     _pick(page, "no_spicy")
-    with page.expect_response(lambda r: "pure-random" in r.url and r.request.method == "POST", timeout=15000) as info:
-        page.locator("#startButton").click()
-    body = json.loads(info.value.request.post_data)
+    page.locator("#startButton").click()
     # 成功路径的 showResult() 有 3s 动画延迟；等结果区真正渲染完再拍，
     # 否则截图里只有「老虎机正在为您选择美食…」的中间态。
-    expect(page.locator("#resultContainer")).to_be_visible(timeout=15000)
+    expect(page.locator("#resultContainer")).to_be_visible(timeout=20000)
+    assert bodies, "点击开始后没有发出 pure-random 请求"
+    body = json.loads(bodies[0])
 
     # 断言会抛 AssertionError（xfail），必须先渲染缺陷证据并截图，
     # 否则报告里只有堆栈、看不到"肉眼可见的错误"。
@@ -381,3 +380,76 @@ def test_AC10_心情价格与饮食禁忌应影响推荐请求(ui_page: Page, ev
     assert "mood" in body, f"心情未进请求体: {body}"
     assert "price_range" in body, f"价格未进请求体: {body}"
     assert "dietary_restrictions" in body, f"饮食禁忌未进请求体: {body}"
+
+
+# --- 维度补齐：boundary / concurrency / security（REQ-002-24 ~ 28） ---
+
+DIETARY_IDS = ("no_spicy", "vegetarian", "no_seafood", "no_pork", "low_sugar", "low_salt")
+
+
+@pytest.mark.ui
+def test_AC2_六个饮食禁忌全选仍能出结果(ui_page: Page, evidence):
+    """REQ-002-24：全选 6 项禁忌。注意 D1——后端根本不读该字段，本用例只证明前端不崩。"""
+    page = ui_page
+    for item in DIETARY_IDS:
+        _pick(page, item)
+    page.locator("#startButton").click()
+    expect(page.locator("#resultContainer")).to_be_visible(timeout=20000)
+    expect(page.locator("#foodName")).not_to_be_empty()
+    expect(page.get_by_text("主要食材", exact=False)).to_be_visible()
+    evidence.capture("六项禁忌全选后仍返回结果")
+
+
+@pytest.mark.ui
+def test_AC2_一个禁忌都不勾也能出结果(ui_page: Page, evidence):
+    """REQ-002-25：空数组边界。"""
+    page = ui_page
+    for item in DIETARY_IDS:
+        assert not page.locator(f"#{item}").is_checked(), f"{item} 默认不应勾选"
+    page.locator("#startButton").click()
+    expect(page.locator("#resultContainer")).to_be_visible(timeout=20000)
+    expect(page.locator("#foodName")).not_to_be_empty()
+    evidence.capture("未勾选任何禁忌仍返回结果")
+
+
+@pytest.mark.ui
+def test_AC4_快速双击只发出一次推荐请求(ui_page: Page, evidence):
+    """REQ-002-26：防重复提交。第一次点击后按钮 disabled，第二次不应再触发。"""
+    page = ui_page
+    calls: list[str] = []
+    page.on("request", lambda r: calls.append(r.url) if "pure-random" in r.url and r.method == "POST" else None)
+    # 不用 dblclick：Playwright 会做 actionable 检查，按钮在第一次点击后立刻 disabled，
+    # 第二次点击会被拦住并抛超时，测不出「第二次点击是否真的没发请求」。
+    page.evaluate("() => {const b=document.getElementById('startButton'); b.click(); b.click();}")
+    expect(page.locator("#resultContainer")).to_be_visible(timeout=20000)
+    assert len(calls) == 1, f"期望 1 次请求，实际 {len(calls)} 次：{calls}"
+    evidence.capture("双击只产生一次推荐请求")
+
+
+@pytest.mark.ui
+def test_AC4_请求进行中开始按钮不可点击(ui_page: Page, evidence):
+    """REQ-002-27：加载态禁用。"""
+    page = ui_page
+    page.locator("#startButton").click()
+    expect(page.locator("#startButton")).to_be_disabled()
+    evidence.capture("请求期间开始按钮处于禁用态")
+    expect(page.locator("#resultContainer")).to_be_visible(timeout=20000)
+    expect(page.locator("#startButton")).to_be_enabled()
+
+
+@pytest.mark.ui
+def test_AC9_反馈文本里的脚本标签不会执行(ui_page: Page, evidence):
+    """REQ-002-28：XSS。提交含 <script> 的反馈，不应触发脚本弹窗。"""
+    page = ui_page
+    page.locator("#startButton").click()
+    expect(page.locator("#resultContainer")).to_be_visible(timeout=20000)
+
+    page.evaluate("showRatingModal()")
+    messages: list[str] = []
+    page.on("dialog", lambda d: (messages.append(d.message), d.accept()))
+    page.locator("#feedbackText").fill("<script>alert('xss-probe')</script>")
+    page.locator("#ratingModal .quick-btn", has_text="超爱").click()
+    page.locator("#ratingModal .modal-footer .btn-primary").click()
+    page.wait_for_timeout(1500)
+    assert not any("xss" in message.lower() for message in messages), messages
+    evidence.capture("反馈中的脚本标签未执行")
