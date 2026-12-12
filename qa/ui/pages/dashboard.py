@@ -34,7 +34,8 @@ class TestingDashboardPage(BasePage):
     def run(self) -> Response:
         with self.page.expect_response(
             lambda response: response.url.endswith("/api/tests/run/") and response.request.method == "POST",
-            timeout=3_000,
+            # 这个端点会真的启动一次测试执行：3 秒只够本机热态，CI 冷启动经常超时。
+            timeout=30_000,
         ) as info:
             self.run_button.click()
         return info.value
